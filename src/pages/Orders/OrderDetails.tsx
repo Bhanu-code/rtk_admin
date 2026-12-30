@@ -1,6 +1,7 @@
-import { useQuery } from 'react-query';
+import { useMutation, useQuery, useQueryClient } from 'react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Mail, MapPin, Phone, Printer } from 'lucide-react';
+import { toast } from 'sonner';
 import { userRequest } from '@/utils/requestMethods';
 
 interface OrderItem {
@@ -20,6 +21,7 @@ const STATUS_BADGE: Record<string, string> = {
   Delivered: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
   Shipped:   'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
   Cancelled: 'bg-red-500/10 text-red-400 border-red-500/20',
+  'Refund needed': 'bg-red-500/10 text-red-400 border-red-500/20',
 };
 
 const rupees = (n?: number | null) => `₹${Number(n ?? 0).toLocaleString('en-IN')}`;
@@ -54,6 +56,7 @@ const Row = ({ label, value }: { label: string; value?: React.ReactNode }) => (
 const OrderDetails = () => {
   const { orderId } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const { data, isLoading, isError } = useQuery(
     ['get-order-details', orderId],
@@ -65,6 +68,30 @@ const OrderDetails = () => {
     },
     { retry: 1 }
   );
+
+  const { mutate: changeStatus, isLoading: isSaving } = useMutation(
+    async (status: string) => {
+      const res: any = await userRequest({ url: `/order/${orderId}/status`, method: 'put', data: { status } });
+      // userRequest can return an error instead of throwing it
+      if (!res?.data?.status) throw new Error(res?.response?.data?.error ?? 'Could not update the order');
+    },
+    {
+      onSuccess: (_, status) => { toast.success(`Order marked as ${status}`); },
+      onError: (error: any) => { toast.error(error.message); },
+      onSettled: () => {
+        queryClient.invalidateQueries(['get-order-details', orderId]);
+        queryClient.invalidateQueries('get-all-orders');
+        queryClient.invalidateQueries('get-all-products'); // cancelling returns stock
+      },
+    }
+  );
+
+  const handleStatus = (status: string) => {
+    if (status === 'Cancelled' && !window.confirm(
+      'Cancel this order? This cannot be undone. Its items go back into stock. The customer is not refunded automatically: do that in Razorpay.'
+    )) return;
+    changeStatus(status);
+  };
 
   if (isLoading) {
     return (
@@ -87,6 +114,7 @@ const OrderDetails = () => {
   }
 
   const { orderDetails: order, customerDetails: customer, shippingAddress: address } = data;
+  const nextStatuses: string[] = data.nextStatuses ?? [];
   const details = readDetails(order.productDetails);
   const customerName = [customer?.firstname, customer?.lastname].filter(Boolean).join(' ');
 
@@ -111,6 +139,34 @@ const OrderDetails = () => {
           <Printer className="h-4 w-4" /> Print
         </button>
       </div>
+
+      {order.status === 'Refund needed' && (
+        <p className="flex gap-2 text-sm text-red-300 bg-red-500/10 border border-red-500/20 rounded-2xl p-4">
+          <AlertCircle className="h-5 w-5 flex-shrink-0" />
+          Paid, but sold out while the customer was paying: {(details.soldOut ?? []).join(', ')}. Refund it in Razorpay
+          and cancel this order, or mark it Confirmed if you can still supply it.
+        </p>
+      )}
+
+      {nextStatuses.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 print:hidden">
+          <span className="text-sm text-slate-500">Change status to</span>
+          {nextStatuses.map((status) => (
+            <button
+              key={status}
+              disabled={isSaving}
+              onClick={() => handleStatus(status)}
+              className={`px-4 py-2 rounded-xl border text-sm disabled:opacity-50 ${
+                status === 'Cancelled'
+                  ? 'border-red-500/30 text-red-400 hover:bg-red-500/10'
+                  : 'border-white/10 text-slate-200 hover:bg-white/5'
+              }`}
+            >
+              {status}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
