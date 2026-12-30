@@ -154,7 +154,7 @@ const BannerList: React.FC = () => {
 
                 {/* Content */}
                 <div className="p-4">
-                  <h3 className="font-semibold text-slate-100 truncate">{banner.title}</h3>
+                  <h3 className="font-semibold text-slate-100 truncate">{banner.title || <span className="font-normal text-slate-500">No title</span>}</h3>
                   <p className="text-sm text-slate-500 mt-1 line-clamp-2">{banner.subtitle}</p>
 
                   <div className="mt-4 pt-4 border-t border-white/10 flex gap-2">
@@ -169,7 +169,7 @@ const BannerList: React.FC = () => {
                     <Button
                       variant="outline"
                       className="border-white/10 bg-transparent text-red-400 hover:bg-red-500/10 hover:border-red-500/40 hover:text-red-400 px-3"
-                      aria-label={`Delete ${banner.title}`}
+                      aria-label={`Delete ${banner.title || 'banner'}`}
                       onClick={() => handleDelete(banner.id)}
                     >
                       <Trash2 className="h-4 w-4" />

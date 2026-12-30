@@ -95,8 +95,8 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
           method: 'PUT',
           data: {
             ...(objectKey !== undefined && { objectKey }),
-            title,
-            subtitle,
+            title: title.trim(),
+            subtitle: subtitle.trim(),
           },
         });
       } else {
@@ -109,7 +109,7 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
         await userRequest({
           url: '/banner',
           method: 'POST',
-          data: { objectKey, title, subtitle },
+          data: { objectKey, title: title.trim(), subtitle: subtitle.trim() },
         });
       }
 
@@ -141,28 +141,26 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Title */}
           <div className="space-y-2">
-            <Label htmlFor="title" className="text-slate-300">Title</Label>
+            <Label htmlFor="title" className="text-slate-300">Title (optional)</Label>
             <Input
               id="title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Enter banner title"
-              required
+              placeholder="Leave empty if the photo already has text on it"
               className="bg-slate-950 border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-indigo-500"
             />
           </div>
 
           {/* Subtitle */}
           <div className="space-y-2">
-            <Label htmlFor="subtitle" className="text-slate-300">Subtitle</Label>
+            <Label htmlFor="subtitle" className="text-slate-300">Subtitle (optional)</Label>
             <Input
               id="subtitle"
               type="text"
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
-              placeholder="Enter banner subtitle"
-              required
+              placeholder="Shown under the title"
               className="bg-slate-950 border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-indigo-500"
             />
           </div>
