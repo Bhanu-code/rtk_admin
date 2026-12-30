@@ -4,8 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Upload, Loader2, CheckCircle2, XCircle } from 'lucide-react';
+import { toast } from 'sonner';
 import { userRequest } from '@/utils/requestMethods';
-import { useSelector } from 'react-redux';
 
 interface Banner {
   id: number;
@@ -29,8 +29,6 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
   const [uploadStatus, setUploadStatus] = useState<UploadStatus>('idle');
   const [errorMsg, setErrorMsg]         = useState<string>('');
 
-  const token = useSelector((state: any) => state.user.accessToken);
-  const authHeader = { Authorization: `Bearer ${token}` };
 
   const isLoading = ['presigning', 'uploading', 'saving'].includes(uploadStatus);
   const isEdit    = Boolean(banner?.id);
@@ -51,7 +49,6 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
     const res = await userRequest({
       url: '/banner/presign',
       method: 'POST',
-      headers: { ...authHeader, 'Content-Type': 'application/json' },
       data: { filename: file.name, contentType: file.type },
     });
     return res.data; // { presignedUrl, objectKey }
@@ -65,7 +62,7 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
       body: file,
     });
     if (!res.ok) {
-      throw new Error(`S3 upload failed: ${res.status} ${res.statusText}`);
+      throw new Error('Could not upload the photo. Please try again.');
     }
   };
 
@@ -95,7 +92,6 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
         await userRequest({
           url: `/banner/${banner!.id}`,
           method: 'PUT',
-          headers: { ...authHeader, 'Content-Type': 'application/json' },
           data: {
             ...(objectKey !== undefined && { objectKey }),
             title,
@@ -112,16 +108,15 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
         await userRequest({
           url: '/banner',
           method: 'POST',
-          headers: { ...authHeader, 'Content-Type': 'application/json' },
           data: { objectKey, title, subtitle },
         });
       }
 
       setUploadStatus('done');
+      toast.success('Banner saved');
       onSuccess();
     } catch (error: any) {
-      console.error('Error saving banner:', error);
-      setErrorMsg(error?.response?.data?.error || error?.message || 'Something went wrong.');
+      setErrorMsg(error.message);
       setUploadStatus('error');
     }
   };
@@ -136,8 +131,8 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
   };
 
   return (
-    <Card className="w-full mb-6 bg-[#0f0f1e] border-[#1e1e3a]">
-      <CardContent className="p-6">
+    <Card className="w-full border-0 bg-transparent shadow-none">
+      <CardContent className="p-0">
         <h2 className="text-xl font-semibold mb-6 text-slate-100">
           {isEdit ? 'Edit Banner' : 'Create New Banner'}
         </h2>
@@ -153,7 +148,7 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Enter banner title"
               required
-              className="bg-[#1a1a2e] border-[#2a2a4a] text-slate-100 placeholder:text-slate-500 focus:border-violet-500"
+              className="bg-slate-950 border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-indigo-500"
             />
           </div>
 
@@ -167,7 +162,7 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
               onChange={(e) => setSubtitle(e.target.value)}
               placeholder="Enter banner subtitle"
               required
-              className="bg-[#1a1a2e] border-[#2a2a4a] text-slate-100 placeholder:text-slate-500 focus:border-violet-500"
+              className="bg-slate-950 border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-indigo-500"
             />
           </div>
 
@@ -178,25 +173,25 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
               <div className="flex-1">
                 <label
                   htmlFor="image"
-                  className="flex flex-col items-center justify-center w-full p-6 border border-dashed border-[#2a2a4a] rounded-xl bg-[#1a1a2e] hover:border-violet-500/50 hover:bg-[#1a1a3e] transition-colors cursor-pointer"
+                  className="flex flex-col items-center justify-center w-full p-6 border border-dashed border-white/10 rounded-xl bg-slate-950 hover:border-indigo-500/50 hover:bg-white/5 transition-colors cursor-pointer"
                 >
                   <input
                     id="image"
                     type="file"
                     onChange={handleImageChange}
-                    accept="image/jpeg,image/jpg,image/png,image/gif"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
                     className="hidden"
                   />
                   <Upload className="h-7 w-7 text-slate-500 mb-2" />
                   <span className="text-sm text-slate-400">
                     {image ? image.name : 'Click to upload image'}
                   </span>
-                  <span className="text-xs text-slate-600 mt-1">PNG, JPG, GIF — max 50MB</span>
+                  <span className="text-xs text-slate-600 mt-1">Wide photos, about 1920 × 800, look best</span>
                 </label>
               </div>
 
               {imagePreview && (
-                <div className="w-28 h-28 shrink-0 rounded-xl overflow-hidden border border-[#1e1e3a]">
+                <div className="w-28 h-28 shrink-0 rounded-xl overflow-hidden border border-white/10">
                   <img
                     src={imagePreview}
                     alt="Preview"
@@ -209,7 +204,7 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
 
           {/* Upload progress indicator */}
           {isLoading && (
-            <div className="flex items-center gap-2 text-sm text-violet-400">
+            <div className="flex items-center gap-2 text-sm text-indigo-400">
               <Loader2 className="h-4 w-4 animate-spin" />
               {statusLabel[uploadStatus]}
             </div>
@@ -230,14 +225,14 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
               variant="outline"
               onClick={() => onSuccess()}
               disabled={isLoading}
-              className="border-[#2a2a4a] bg-transparent text-slate-300 hover:bg-white/5"
+              className="border-white/10 bg-transparent text-slate-300 hover:bg-white/5"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={isLoading}
-              className="bg-violet-600 hover:bg-violet-700 text-white min-w-[120px]"
+              className="bg-indigo-600 hover:bg-indigo-700 text-white min-w-[120px]"
             >
               {isLoading ? (
                 <>

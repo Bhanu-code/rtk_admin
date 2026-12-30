@@ -7,12 +7,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { logOut } from "@/redux/userRedux";
 import { useDispatch, useSelector } from "react-redux";
+import { useQueryClient } from "react-query";
 import { useNavigate } from "react-router-dom";
-import { Settings, User, LogOut } from "lucide-react";
+import { Settings, LogOut } from "lucide-react";
 
 export function ProfileDropdown() {
   const navigateTo = useNavigate();
   const dispatch = useDispatch();
+  const queryClient = useQueryClient();
   const firstName = useSelector((state: any) => state.user.firstName);
   const lastName  = useSelector((state: any) => state.user.lastName);
 
@@ -47,12 +49,7 @@ export function ProfileDropdown() {
           </div>
         </div>
 
-        <DropdownMenuItem className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm cursor-pointer hover:bg-white/5 hover:text-white focus:bg-white/5 focus:text-white">
-          <User className="h-4 w-4 text-slate-500" />
-          Profile
-        </DropdownMenuItem>
-
-        <DropdownMenuItem className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm cursor-pointer hover:bg-white/5 hover:text-white focus:bg-white/5 focus:text-white">
+        <DropdownMenuItem className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm cursor-pointer hover:bg-white/5 hover:text-white focus:bg-white/5 focus:text-white" onClick={() => navigateTo("/home/settings")}>
           <Settings className="h-4 w-4 text-slate-500" />
           Settings
         </DropdownMenuItem>
@@ -61,7 +58,7 @@ export function ProfileDropdown() {
 
         <DropdownMenuItem
           className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm cursor-pointer text-red-400 hover:bg-red-500/10 hover:text-red-400 focus:bg-red-500/10 focus:text-red-400"
-          onClick={() => { dispatch(logOut()); navigateTo("/"); }}
+          onClick={() => { dispatch(logOut()); queryClient.clear(); navigateTo("/"); }}
         >
           <LogOut className="h-4 w-4" />
           Log out

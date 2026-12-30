@@ -1,227 +1,98 @@
-import { createContext } from "react";
-import "./App.css";
-// import { useSelector } from "react-redux";
 import { useState } from "react";
-import { createBrowserRouter, Outlet, redirect, RouterProvider } from "react-router-dom";
-import { Menu, X } from "lucide-react";
-import Sidebar from "./components/Sidebar";
-import Navbar from "./components/Navbar";
-import Login from "./pages/Login/Login";
-import Dashboard from "./pages/Dashboard/Dashboard";
-import Register from "./pages/Register/Register";
-import Products from "./pages/Products/Products";
-// import Orders from "./pages/Orders/Orders";
-import Customers from "./pages/Customers/Customers";
-// import Users from "./pages/Users/Users";
-import Reports from "./pages/Reports/Reports";
-import Analytics from "./pages/Analytics/Analytics";
-import Gemblogs from "./pages/Gemblogs/Gemblogs";
-import GemDetails from "./pages/Gemblogs/GemDetails";
-import AddGemstone from "./pages/Gemblogs/AddGemstone";
-// import EditGemstoneForm from "./components/EditGemstoneForm";
-import EditGemStonePage from "./pages/Gemblogs/EditGemStonePage";
-import AddProductPage from "./pages/Products/AddProductPage";
-import ViewProductPage from "./pages/Products/ViewProductPage";
-import EditProductPage from "./pages/Products/EditProductPage";
-import Orders from "./pages/Orders/Orders";
-import Astrologers from "./pages/Astrology/Astrologers";
-import Appointments from "./pages/Astrology/Appointments";
-import NavbarOffer from "./pages/NavbarOffer/NavbarOffer";
-import Banner from "./pages/Banner/Banner";
-import PoojaMetalOptions from './pages/Pooja_and_Metal/PoojaMetalOptions'
-import OrderDetails from "./pages/Orders/OrderDetails";
+import { Navigate, Outlet, RouterProvider, createBrowserRouter } from "react-router-dom";
 import { useSelector } from "react-redux";
+import Navbar from "./components/Navbar";
+import Sidebar from "./components/Sidebar";
+import ViewProduct from "./components/ViewProduct";
+import GemstoneForm from "./components/GemstoneForm";
+import Analytics from "./pages/Analytics/Analytics";
+import Appointments from "./pages/Astrology/Appointments";
+import Astrologers from "./pages/Astrology/Astrologers";
+import BannerList from "./components/Banner/BannerList";
+import CustomerDetails from "./pages/Customers/CustomerDetails";
+import Customers from "./pages/Customers/Customers";
+import Dashboard from "./pages/Dashboard/Dashboard";
+import GemDetails from "./pages/Gemblogs/GemDetails";
+import Gemblogs from "./pages/Gemblogs/Gemblogs";
+import Login from "./pages/Login/Login";
+import NavbarOffer from "./pages/NavbarOffer/NavbarOffer";
+import NewOrder from "./pages/Orders/NewOrder";
+import OrderDetails from "./pages/Orders/OrderDetails";
+import Orders from "./pages/Orders/Orders";
+import PoojaMetalOptions from "./pages/Pooja_and_Metal/PoojaMetalOptions";
+import EditProductPage from "./pages/Products/EditProductPage";
+import Products from "./pages/Products/Products";
+import Reports from "./pages/Reports/Reports";
+import Settings from "./pages/Settings/Settings";
 
-const ThemeContext = createContext({ theme: "light", toggleTheme: () => { } });
+const useLoggedIn = () => useSelector((state: any) => !!state.user.userType);
 
-function App() {
-  const userType = useSelector((state: any) => state.user.userType);
-  // const userType = "admin"
+const Layout = () => {
+  const loggedIn = useLoggedIn();
+  const [menuOpen, setMenuOpen] = useState(false);
+  if (!loggedIn) return <Navigate to="/" replace />;
 
-  const [theme, setTheme] = useState("light");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-slate-950 print:h-auto print:overflow-visible">
+      <Navbar menuOpen={menuOpen} onToggleMenu={() => setMenuOpen(!menuOpen)} />
+      <div className="relative flex flex-1 overflow-hidden print:overflow-visible">
+        {menuOpen && <div className="fixed inset-0 z-30 bg-black/50 md:hidden" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
+        <aside className={`fixed bottom-0 left-0 top-14 z-40 w-60 flex-shrink-0 overflow-y-auto border-r border-white/5 bg-slate-900 transition-transform duration-200 md:static md:visible md:w-56 md:translate-x-0 print:hidden ${
+          menuOpen ? "translate-x-0" : "invisible -translate-x-full"
+        }`}>
+          <Sidebar onNavigate={() => setMenuOpen(false)} />
+        </aside>
+        <main className="min-w-0 flex-1 overflow-y-auto print:overflow-visible">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+};
 
-  const toggleTheme = () => {
-    setTheme((prevTheme) => (prevTheme === "light" ? "dark" : "light"));
-  };
+const Start = () => (useLoggedIn() ? <Navigate to="/home/dashboard" replace /> : <Login />);
 
-  const value = {
-    theme,
-    toggleTheme,
-  };
-  // App.tsx — only the Layout component changes
+const Problem = () => (
+  <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-950 p-6 text-center text-white">
+    <p>This page doesn't exist or could not be shown.</p>
+    <a href="/home/dashboard" className="text-sm text-indigo-400 hover:text-indigo-300">Go to the dashboard</a>
+  </div>
+);
 
-  const Layout = () => {
-    if (!userType) {
-      redirect('/');
-    }
+// Created once, outside the components: a new router would reload every page and lose what was typed
+const router = createBrowserRouter([
+  { path: "/", element: <Start />, errorElement: <Problem /> },
+  {
+    path: "/home",
+    element: <Layout />,
+    errorElement: <Problem />,
+    children: [
+      { index: true, element: <Navigate to="dashboard" replace /> },
+      { path: "dashboard", element: <Dashboard /> },
+      { path: "orders", element: <Orders /> },
+      { path: "orders/new", element: <NewOrder /> },
+      { path: "orders/:orderId", element: <OrderDetails /> },
+      { path: "products", element: <Products /> },
+      { path: "products/view/:id", element: <ViewProduct /> },
+      { path: "products/edit/:id", element: <EditProductPage /> },
+      { path: "customers", element: <Customers /> },
+      { path: "customers/:id", element: <CustomerDetails /> },
+      { path: "astrologers", element: <Astrologers /> },
+      { path: "appointments", element: <Appointments /> },
+      { path: "reports", element: <Reports /> },
+      { path: "analytics", element: <Analytics /> },
+      { path: "gemblogs", element: <Gemblogs /> },
+      { path: "gemblogs/add", element: <GemstoneForm key="add" /> },
+      { path: "gemblogs/edit/:id", element: <GemstoneForm key="edit" /> },
+      { path: "gemblogs/:id", element: <GemDetails /> },
+      { path: "navbaroffer", element: <NavbarOffer /> },
+      { path: "banner-edit", element: <BannerList /> },
+      { path: "pooja-metal", element: <PoojaMetalOptions /> },
+      { path: "settings", element: <Settings /> },
+    ],
+  },
+]);
 
-    return (
-      <ThemeContext.Provider value={value}>
-        <div className="h-screen flex flex-col overflow-hidden">
-          {/* Navbar — fixed height, includes mobile menu button */}
-          <div className="flex items-center bg-slate-900/95 backdrop-blur-sm">
-            {/* Hamburger — only visible below md */}
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => setSidebarOpen((prev) => !prev)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setSidebarOpen((prev) => !prev);
-                }
-              }}
-              aria-label="Toggle sidebar"
-              className="md:hidden flex items-center justify-center w-10 h-10 flex-shrink-0 text-white cursor-pointer select-none"
-            >
-              <span className="sr-only">Toggle sidebar</span>
-              {sidebarOpen ? <X size={22} /> : <Menu size={22} />}
-            </div>
-            <div className="flex-1">
-              <Navbar />
-            </div>
-          </div>
-
-          {/* Below navbar — fills remaining height */}
-          <div className="flex flex-1 overflow-hidden relative">
-            {/* Backdrop — only shown on mobile when sidebar is open */}
-            {sidebarOpen && (
-              <div
-                className="fixed inset-0 bg-black/50 z-30 md:hidden"
-                onClick={() => setSidebarOpen(false)}
-                aria-hidden="true"
-              />
-            )}
-
-            {/* Sidebar —
-                Desktop (md+): static, always visible, w-56
-                Mobile: fixed off-canvas drawer, slides in/out */}
-            <aside
-              className={`
-                fixed md:static inset-y-0 left-0 z-40
-                w-64 md:w-56 flex-shrink-0
-                overflow-y-auto overflow-x-hidden
-                bg-slate-900 md:bg-transparent
-                transform transition-transform duration-200 ease-in-out
-                ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
-                md:translate-x-0
-              `}
-            >
-              <Sidebar onNavigate={() => setSidebarOpen(false)} />
-            </aside>
-
-            {/* Main content — scrolls independently */}
-            <main className="flex-1 overflow-y-auto bg-slate-950 min-w-0">
-              <Outlet />
-            </main>
-          </div>
-        </div>
-      </ThemeContext.Provider>
-    );
-  };
-
-  const router = createBrowserRouter([
-    {
-      path: "/home",
-      element: userType ? <Layout /> : <Login />,
-      children: [
-        {
-          path: "/home/dashboard",
-          element: <Dashboard />,
-        },
-        {
-          path: "/home/products",
-          element: <Products />,
-        },
-        {
-          path: "/home/orders",
-          element: <Orders />,
-        },
-        {
-          path: "/home/orders/:orderId",
-          element: <OrderDetails />,
-        },
-        {
-          path: "/home/customers",
-          element: <Customers />,
-        },
-        // {
-        //   path: "/home/users",
-        //   element: <Users />,
-        // },
-        {
-          path: "/home/reports",
-          element: <Reports />,
-        },
-        {
-          path: "/home/analytics",
-          element: <Analytics />,
-        },
-        {
-          path: "/home/gemblogs",
-          element: <Gemblogs />,
-        },
-        {
-          path: "/home/gemblogs/:id",
-          element: <GemDetails />,
-        },
-        {
-          path: "/home/gemblogs/add",
-          element: <AddGemstone />,
-        },
-        {
-          path: "/home/gemblogs/edit/:id",
-          element: <EditGemStonePage />,
-        },
-        {
-          path: "/home/products/add",
-          element: <AddProductPage />,
-        },
-        {
-          path: "/home/products/view/:id",
-          element: <ViewProductPage />,
-        },
-        {
-          path: "/home/products/edit/:id",
-          element: <EditProductPage />,
-        },
-        {
-          path: "/home/astrologers",
-          element: <Astrologers />,
-        },
-        {
-          path: "/home/appointments",
-          element: <Appointments />,
-        },
-        {
-          path: "/home/navbaroffer",
-          element: <NavbarOffer />,
-        },
-        {
-          path: "/home/banner-edit",
-          element: <Banner />,
-        },
-        {
-          path: "/home/pooja-metal",
-          element: < PoojaMetalOptions />,
-        },
-
-      ],
-    },
-    {
-      path: "/register",
-      element: <Register />,
-    },
-
-    {
-      path: "/",
-      element: <Login />,
-    },
-
-  ]);
-
-  return <RouterProvider router={router} />;
-}
+const App = () => <RouterProvider router={router} />;
 
 export default App;

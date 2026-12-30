@@ -5,6 +5,7 @@ import { IoDiamondSharp } from "react-icons/io5";
 import ConfirmDelete from "@/components/ConfirmDelete";
 import { toast } from "sonner";
 import { Loader2, Edit3, ArrowLeft, Star, Calendar, RefreshCw, ShoppingBag, Tag } from "lucide-react";
+import { useProducts } from "@/utils/queries";
 import { userRequest } from "@/utils/requestMethods";
 
 interface GemstoneData {
@@ -62,49 +63,26 @@ const richTextCls = `
 `;
 
 // ─── GemblogProducts — fetches products linked to this gemblog by gemblog_id ──
-interface AttachedProduct {
-  id: string;
-  name: string;
-  sku: string;
-  base_img_url: string | null;
-  actual_price: number;
-  sale_price: number;
-  category: string;
-  subcategory: string;
-  status: string;
-  gemblog_id: string | null;
-}
-
 const AttachedProducts = ({ gemblogId }: { gemblogId: string }) => {
-  const { data, isLoading } = useQuery(
-    ["gemblog-products", gemblogId],
-    async () => {
-      const res = await userRequest({ url: "/product", method: "GET" });
-      const all: AttachedProduct[] = res?.data ?? res ?? [];
-      // Filter products that have this gemblog selected
-      return all.filter((p) => p.gemblog_id === gemblogId);
-    },
-    { enabled: !!gemblogId, staleTime: 60_000 }
-  );
-
-  const products = data ?? [];
+  const { list, isLoading } = useProducts();
+  const products = list.filter((p) => p.gemblog_id === gemblogId);
 
   return (
-    <div className="mt-12 border-t border-white/8 pt-10">
+    <div className="mt-12 border-t border-white/10 pt-10">
       <div className="flex items-center gap-3 mb-6">
         <div className="p-2 bg-indigo-500/10 rounded-lg">
           <ShoppingBag className="h-5 w-5 text-indigo-400" />
         </div>
         <div>
-          <h2 className="text-lg font-semibold text-white">Shop This Gemstone</h2>
-          <p className="text-xs text-slate-500 mt-0.5">Handpicked products related to this gemstone</p>
+          <h2 className="text-lg font-semibold text-white">Products linked to this gemstone</h2>
+          <p className="text-xs text-slate-500 mt-0.5">Customers see these on the gemstone page. Link a product from its edit page.</p>
         </div>
       </div>
 
       {isLoading ? (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="bg-slate-900 border border-white/8 rounded-2xl overflow-hidden animate-pulse">
+            <div key={i} className="bg-slate-900 border border-white/10 rounded-2xl overflow-hidden animate-pulse">
               <div className="aspect-square bg-slate-800" />
               <div className="p-3 space-y-2">
                 <div className="h-3 bg-slate-800 rounded w-3/4" />
@@ -114,25 +92,27 @@ const AttachedProducts = ({ gemblogId }: { gemblogId: string }) => {
           ))}
         </div>
       ) : products.length === 0 ? (
-        <div className="text-center py-8 text-slate-600 text-sm">Products not found.</div>
+        <div className="text-center py-8 text-slate-600 text-sm">No products linked yet</div>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {products.map((product) => {
-            const hasDiscount = product.actual_price > product.sale_price && product.sale_price > 0;
+            const full = product.actual_price ?? 0;
+            const sale = product.sale_price ?? 0;
+            const hasDiscount = full > sale && sale > 0;
             const discountPct = hasDiscount
-              ? Math.round(((product.actual_price - product.sale_price) / product.actual_price) * 100)
+              ? Math.round(((full - sale) / full) * 100)
               : 0;
 
             return (
-              <div key={product.id}
-                className="group bg-slate-900 border border-white/8 rounded-2xl overflow-hidden hover:border-white/15 hover:shadow-xl hover:shadow-black/30 transition-all duration-200"
+              <Link key={product.id} to={`/home/products/view/${product.id}`}
+                className="group bg-slate-900 border border-white/10 rounded-2xl overflow-hidden hover:border-white/15 hover:shadow-xl hover:shadow-black/30 transition-all duration-200"
               >
                 {/* Image */}
                 <div className="relative aspect-square bg-slate-800 overflow-hidden">
                   {product.base_img_url ? (
                     <img
                       src={product.base_img_url}
-                      alt={product.name}
+                      alt=""
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
                     />
@@ -166,7 +146,7 @@ const AttachedProducts = ({ gemblogId }: { gemblogId: string }) => {
                     )}
                   </div>
                 </div>
-              </div>
+              </Link>
             );
           })}
         </div>
@@ -278,7 +258,7 @@ const GemDetails = () => {
             <div className="sticky top-20 space-y-5">
 
               {/* Image */}
-              <div className="relative rounded-2xl overflow-hidden bg-slate-900 border border-white/8 aspect-square">
+              <div className="relative rounded-2xl overflow-hidden bg-slate-900 border border-white/10 aspect-square">
                 {gemData.imageUrl ? (
                   <img
                     src={gemData.imageUrl}
@@ -305,7 +285,7 @@ const GemDetails = () => {
                 {alternateNames.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {alternateNames.map((name, i) => (
-                      <span key={i} className="text-xs px-2.5 py-1 rounded-full bg-slate-800 border border-white/8 text-slate-300">
+                      <span key={i} className="text-xs px-2.5 py-1 rounded-full bg-slate-800 border border-white/10 text-slate-300">
                         {name}
                       </span>
                     ))}
@@ -316,7 +296,7 @@ const GemDetails = () => {
 
               {/* Short benefits */}
               {gemData.shortBenefits && (
-                <div className="bg-slate-900 border border-white/8 rounded-xl p-4">
+                <div className="bg-slate-900 border border-white/10 rounded-xl p-4">
                   <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-widest mb-3">
                     Key Benefits
                   </p>
@@ -344,7 +324,7 @@ const GemDetails = () => {
           <div className="lg:w-7/12 space-y-5">
 
             {/* Tab pills */}
-            <div className="flex flex-wrap gap-2 pb-4 border-b border-white/8">
+            <div className="flex flex-wrap gap-2 pb-4 border-b border-white/10">
               {NAV_ITEMS.map(item => (
                 <button
                   key={item.id}
@@ -361,7 +341,7 @@ const GemDetails = () => {
             </div>
 
             {/* Content card */}
-            <div className="bg-slate-900 border border-white/8 rounded-2xl p-6 min-h-64">
+            <div className="bg-slate-900 border border-white/10 rounded-2xl p-6 min-h-64">
               {/* Section heading */}
               <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest mb-4">
                 {NAV_ITEMS.find(n => n.id === selectedSection)?.label}

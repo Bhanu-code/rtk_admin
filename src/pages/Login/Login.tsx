@@ -19,18 +19,13 @@ const Login = () => {
   });
 
   const loginUserMethod = async (formData: any) => {
-    const response: any = await publicRequest({ url: `/auth/login`, method: "post", data: formData });
-    // publicRequest can return an error instead of throwing it
-    if (!response?.data?.token) {
-      throw new Error(response?.response?.data?.error ?? "Could not log in. Please try again.");
-    }
-    return response;
+    return publicRequest({ url: `/auth/login`, method: "post", data: formData });
   };
 
   const { mutate: loginUser, isLoading } = useMutation('login', loginUserMethod, {
     onSuccess: (response: any) => {
       dispatch(loginSuccess(response?.data));
-      navigateTo('/home/dashboard/');
+      navigateTo('/home/dashboard');
     },
     onError: (error: any) => {
       dispatch(loginFail({ error: error?.message || "Something went wrong" })); // also shows the toast
@@ -41,7 +36,7 @@ const Login = () => {
     w-full bg-white/5 border border-[#1e1e3a] rounded-lg
     text-slate-200 placeholder:text-slate-600 text-sm
     py-2.5 pr-4 transition-all duration-200
-    focus:outline-none focus:border-indigo-500/60 focus:bg-white/8
+    focus:outline-none focus:border-indigo-500/60 focus:bg-white/10
   `;
 
   return (
@@ -128,13 +123,13 @@ const Login = () => {
 
           {/* Footer */}
           <div className="px-8 pb-7 text-center">
-            <a href="#" className="text-xs text-slate-600 hover:text-indigo-400 transition-colors">
-              Forgot your password?
+            <a href={new URL("/login", import.meta.env.VITE_PROXY_URL).href} target="_blank" rel="noreferrer" className="text-xs text-slate-400 hover:text-indigo-400 transition-colors">
+              Forgot your password? Reset it on the website
             </a>
           </div>
         </div>
 
-        <p className="text-center text-xs text-slate-700 mt-6">
+        <p className="text-center text-xs text-slate-500 mt-6">
           Ratnakuthi Admin Panel · {new Date().getFullYear()}
         </p>
       </div>

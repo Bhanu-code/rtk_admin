@@ -1,134 +1,55 @@
-import { tabs } from "@/utils/constants";
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import { ChevronDown } from "lucide-react";
+  BarChart3, BookOpen, CalendarDays, Flame, Image, LayoutDashboard, LineChart, Megaphone,
+  Package, Settings, ShoppingBag, Sparkles, Users,
+} from "lucide-react";
 
-interface SidebarProps {
-  /** Called whenever a nav link is clicked — used to close the mobile drawer */
-  onNavigate?: () => void;
-}
+const SECTIONS = [
+  {
+    items: [
+      { name: "Dashboard", link: "dashboard", Icon: LayoutDashboard },
+      { name: "Orders", link: "orders", Icon: ShoppingBag },
+      { name: "Products", link: "products", Icon: Package },
+      { name: "Customers", link: "customers", Icon: Users },
+      { name: "Reports", link: "reports", Icon: BarChart3 },
+      { name: "Analytics", link: "analytics", Icon: LineChart },
+    ],
+  },
+  {
+    title: "Astrology",
+    items: [
+      { name: "Astrologers", link: "astrologers", Icon: Sparkles },
+      { name: "Appointments", link: "appointments", Icon: CalendarDays },
+    ],
+  },
+  {
+    title: "Website",
+    items: [
+      { name: "Gem blogs", link: "gemblogs", Icon: BookOpen },
+      { name: "Banners", link: "banner-edit", Icon: Image },
+      { name: "Offer bar", link: "navbaroffer", Icon: Megaphone },
+      { name: "Pooja and metal", link: "pooja-metal", Icon: Flame },
+    ],
+  },
+  { items: [{ name: "Settings", link: "settings", Icon: Settings }] },
+];
 
-const Sidebar = ({ onNavigate }: SidebarProps) => {
-  const [active, setActive] = useState("Dashboard");
-
-  const handleSelect = (tabName: string) => {
-    setActive(tabName);
-    onNavigate?.();
-  };
-
-  const renderTabButton = (item: any) => (
-    <Link to={item.link} key={item.tab_name} className="block w-full">
-      <button
-        onClick={() => handleSelect(item.tab_name)}
-        className={`
-          group relative w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium
-          transition-all duration-200 flex items-center gap-3
-          ${active === item.tab_name
-            ? "bg-white/10 text-white shadow-sm before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-5 before:w-0.5 before:bg-indigo-400 before:rounded-full"
-            : "text-slate-400 hover:text-white hover:bg-white/5"
-          }
-        `}
-      >
-        {item.icon && (
-          <span className={`${active === item.tab_name ? "text-indigo-400" : "text-slate-500 group-hover:text-slate-300"} transition-colors`}>
-            {item.icon}
-          </span>
-        )}
-        {item.tab_name}
-      </button>
-    </Link>
-  );
-
-  const renderAccordionItems = (items: any) =>
-    items.map((item: any) => (
-      <Link to={item.link} key={item.tab_name} className="block w-full">
-        <button
-          onClick={() => handleSelect(item.tab_name)}
-          className={`
-            group relative w-full text-left pl-9 pr-4 py-2 rounded-lg text-sm
-            transition-all duration-200 flex items-center gap-2
-            ${active === item.tab_name
-              ? "text-white bg-white/10 before:absolute before:left-4 before:top-1/2 before:-translate-y-1/2 before:h-1.5 before:w-1.5 before:bg-indigo-400 before:rounded-full"
-              : "text-slate-500 hover:text-slate-200 hover:bg-white/5 before:absolute before:left-4 before:top-1/2 before:-translate-y-1/2 before:h-1 before:w-1 before:bg-slate-600 before:rounded-full"
-            }
-          `}
-        >
-          {item.tab_name}
-        </button>
-      </Link>
-    ));
-
-  return (
-    <aside className="
-       relative flex flex-col w-56 h-full
-  bg-slate-900 border-r border-white/5
-  px-3 py-5 gap-1
-  before:absolute before:inset-0 before:bg-gradient-to-b before:from-indigo-950/30 before:to-transparent before:pointer-events-none
-    ">
-      {/* Logo / Brand */}
-      <div className="px-4 pb-5 mb-1 border-b border-white/5">
-        <div className="flex items-center gap-2.5">
-          <div className="h-7 w-7 rounded-lg bg-indigo-500 flex items-center justify-center shadow-lg shadow-indigo-500/30">
-            <span className="text-white text-xs font-bold">A</span>
-          </div>
-          <span className="text-white font-semibold text-sm tracking-wide">Admin Panel</span>
-        </div>
+const Sidebar = ({ onNavigate }: { onNavigate: () => void }) => (
+  <nav aria-label="Main" className="space-y-5 px-3 py-5">
+    {SECTIONS.map(({ title, items }, i) => (
+      <div key={i} className="space-y-0.5">
+        {title && <p className="px-3 pb-1 text-xs text-slate-500">{title}</p>}
+        {items.map(({ name, link, Icon }) => (
+          <NavLink key={link} to={`/home/${link}`} onClick={onNavigate}
+            className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${
+              isActive ? "bg-white/10 font-medium text-white" : "text-slate-400 hover:bg-white/5 hover:text-white"
+            }`}>
+            <Icon className="h-4 w-4" /> {name}
+          </NavLink>
+        ))}
       </div>
-
-      {/* Navigation */}
-      <nav className="flex flex-col gap-0.5 flex-1">
-        {tabs.map((item: any) =>
-          item.type === "accordion" ? (
-            <Accordion
-              key={item.tab_name}
-              type="single"
-              collapsible
-              className="w-full"
-            >
-              <AccordionItem value="item-1" className="border-none">
-                <AccordionTrigger
-                  className={`
-                    group w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium
-                    transition-all duration-200 flex items-center gap-3
-                    hover:no-underline [&>svg]:hidden
-                    ${item.items?.some((i: any) => i.tab_name === active)
-                      ? "text-white bg-white/5"
-                      : "text-slate-400 hover:text-white hover:bg-white/5"
-                    }
-                  `}
-                >
-                  <div className="flex items-center gap-3 flex-1">
-                    {item?.icon && (
-                      <span className="text-slate-500 group-hover:text-slate-300 transition-colors">
-                        {item?.icon}
-                      </span>
-                    )}
-                    {item.tab_name}
-                  </div>
-                  <ChevronDown className="h-3.5 w-3.5 text-slate-500 transition-transform duration-200 group-data-[state=open]:rotate-180" />
-                </AccordionTrigger>
-                <AccordionContent className="pb-0 pt-0.5">
-                  <div className="flex flex-col gap-0.5 ml-1">
-                    {renderAccordionItems(item.items)}
-                  </div>
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          ) : (
-            renderTabButton(item)
-          )
-        )}
-      </nav>
-
-     
-    </aside>
-  );
-};
+    ))}
+  </nav>
+);
 
 export default Sidebar;

@@ -5,7 +5,10 @@ import "./index.css";
 
 import { QueryClientProvider, QueryClient } from "react-query";
 import { ReactQueryDevtools } from "react-query/devtools";
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  // Pages don't reload themselves while someone is working in them. Failed requests are tried once more.
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+});
 
 import { Provider } from "react-redux";
 import store from "./redux/store";

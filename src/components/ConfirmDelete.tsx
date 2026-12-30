@@ -49,7 +49,7 @@ const ConfirmDelete: React.FC<ConfirmDeleteProps> = ({
             className="flex items-center gap-2"
           >
             <Trash2 size={18} />
-            Delete Product
+            Delete
           </Button>
         )}
       </AlertDialogTrigger>
@@ -64,7 +64,7 @@ const ConfirmDelete: React.FC<ConfirmDeleteProps> = ({
               <AlertDialogTitle className="text-xl">{title}</AlertDialogTitle>
               {itemName && (
                 <p className="text-sm text-gray-500 mt-1">
-                  Product: <span className="font-medium text-gray-700">{itemName}</span>
+                  <span className="font-medium text-gray-700">{itemName}</span>
                 </p>
               )}
             </div>
@@ -97,7 +97,7 @@ const ConfirmDelete: React.FC<ConfirmDeleteProps> = ({
             ) : (
               <>
                 <Trash2 size={18} />
-                Yes, Delete Product
+                Yes, delete
               </>
             )}
           </AlertDialogAction>

@@ -1,43 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from 'react-query';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Mail, MapPin, Phone, Printer } from 'lucide-react';
 import { toast } from 'sonner';
+import { StatusBadge } from '@/components/admin/ui';
+import { rupees } from '@/utils/format';
+import { isChosen, readDetails } from '@/utils/orders';
 import { userRequest } from '@/utils/requestMethods';
-
-interface OrderItem {
-  sku?: string | null;
-  product_name?: string | null;
-  order_type?: string | null;
-  metal_type?: string | null;
-  energization_type?: string | null;
-  product_price?: number;
-  metal_price?: number;
-  energization_price?: number;
-  product_total?: number;
-}
-
-const STATUS_BADGE: Record<string, string> = {
-  Confirmed: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-  Delivered: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-  Shipped:   'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
-  Cancelled: 'bg-red-500/10 text-red-400 border-red-500/20',
-  'Refund needed': 'bg-red-500/10 text-red-400 border-red-500/20',
-};
-
-const rupees = (n?: number | null) => `₹${Number(n ?? 0).toLocaleString('en-IN')}`;
-
-// Older orders hold productDetails as a JSON string or a plain list of items
-const readDetails = (value: unknown): Record<string, any> & { items: OrderItem[] } => {
-  let data: any = value;
-  if (typeof data === 'string') {
-    try { data = JSON.parse(data); } catch { data = null; }
-  }
-  if (Array.isArray(data)) return { items: data };
-  return { ...data, items: Array.isArray(data?.items) ? data.items : [] };
-};
-
-const chosen = (value?: string | null) =>
-  !!value && !['none', 'no energization', 'select a metal type'].includes(value.trim().toLowerCase());
 
 const Card = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section className="bg-slate-900 border border-white/5 rounded-2xl p-6">
@@ -61,19 +29,14 @@ const OrderDetails = () => {
   const { data, isLoading, isError } = useQuery(
     ['get-order-details', orderId],
     async () => {
-      const res: any = await userRequest({ url: `/order/get-order/${orderId}`, method: 'get' });
-      // userRequest can return an error instead of throwing it
-      if (!res?.data?.orderDetails) throw new Error('Order not found');
-      return res.data;
+      return (await userRequest({ url: `/order/get-order/${orderId}` })).data;
     },
     { retry: 1 }
   );
 
   const { mutate: changeStatus, isLoading: isSaving } = useMutation(
     async (status: string) => {
-      const res: any = await userRequest({ url: `/order/${orderId}/status`, method: 'put', data: { status } });
-      // userRequest can return an error instead of throwing it
-      if (!res?.data?.status) throw new Error(res?.response?.data?.error ?? 'Could not update the order');
+      await userRequest({ url: `/order/${orderId}/status`, method: 'put', data: { status } });
     },
     {
       onSuccess: (_, status) => { toast.success(`Order marked as ${status}`); },
@@ -82,13 +45,15 @@ const OrderDetails = () => {
         queryClient.invalidateQueries(['get-order-details', orderId]);
         queryClient.invalidateQueries('get-all-orders');
         queryClient.invalidateQueries('get-all-products'); // cancelling returns stock
+        queryClient.invalidateQueries('get-customers');
+        queryClient.invalidateQueries(['customer']);
       },
     }
   );
 
   const handleStatus = (status: string) => {
     if (status === 'Cancelled' && !window.confirm(
-      'Cancel this order? This cannot be undone. Its items go back into stock. The customer is not refunded automatically: do that in Razorpay.'
+      'Cancel this order? This cannot be undone. Its items go back into stock. The customer is not refunded automatically.'
     )) return;
     changeStatus(status);
   };
@@ -119,7 +84,7 @@ const OrderDetails = () => {
   const customerName = [customer?.firstname, customer?.lastname].filter(Boolean).join(' ');
 
   return (
-    <div className="p-4 md:p-6 space-y-6 bg-slate-950 min-h-screen">
+    <div className="p-4 md:p-6 space-y-6 bg-slate-950 min-h-full">
       <div className="flex flex-wrap items-center gap-4">
         <button onClick={() => navigate(-1)} aria-label="Back" className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5">
           <ArrowLeft className="h-5 w-5" />
@@ -130,11 +95,7 @@ const OrderDetails = () => {
             {order.created_at ? `Placed on ${new Date(order.created_at).toLocaleString('en-IN')}` : 'Date not recorded'}
           </p>
         </div>
-        <span className={`px-3 py-1 rounded-full border text-xs font-medium ${
-          STATUS_BADGE[order.status] ?? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-        }`}>
-          {order.status || 'Pending'}
-        </span>
+        <StatusBadge status={order.status} />
         <button onClick={() => window.print()} className="ml-auto flex items-center gap-2 px-4 py-2 border border-white/10 rounded-xl text-sm text-slate-300 hover:text-white">
           <Printer className="h-4 w-4" /> Print
         </button>
@@ -178,8 +139,8 @@ const OrderDetails = () => {
                     <p className="font-medium text-white">{item.product_name || '—'}</p>
                     <p>SKU: {item.sku || '—'}</p>
                     {item.order_type && <p className="capitalize">{item.order_type}</p>}
-                    {chosen(item.metal_type) && <p>Metal: {item.metal_type}</p>}
-                    {chosen(item.energization_type) && <p>Pooja: {item.energization_type}</p>}
+                    {isChosen(item.metal_type) && <p>Metal: {item.metal_type}</p>}
+                    {isChosen(item.energization_type) && <p>Pooja: {item.energization_type}</p>}
                   </div>
                   <p className="text-white whitespace-nowrap">{rupees(item.product_total)}</p>
                 </div>
@@ -208,14 +169,14 @@ const OrderDetails = () => {
             ) : (
               <p className="flex gap-2 text-sm text-amber-400">
                 <MapPin className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                No delivery address was collected for this order. Contact the customer.
+                {details.manual ? 'The customer took this order with them.' : 'No delivery address was collected for this order. Contact the customer.'}
               </p>
             )}
           </Card>
 
           <Card title="Customer">
             <div className="text-sm text-slate-300 space-y-2">
-              <p className="font-medium text-white">{customerName || '—'}</p>
+              <Link to={`/home/customers/${customer?.id}`} className="font-medium text-indigo-400 hover:text-indigo-300">{customerName || '—'}</Link>
               <p className="flex items-center gap-2 break-all"><Mail className="h-4 w-4 text-slate-500 flex-shrink-0" />{customer?.email || '—'}</p>
               <p className="flex items-center gap-2"><Phone className="h-4 w-4 text-slate-500" />{customer?.telephone || '—'}</p>
             </div>
@@ -223,8 +184,12 @@ const OrderDetails = () => {
 
           <Card title="Payment">
             <Row label="Method" value={<span className="capitalize">{order.payment_method}</span>} />
-            <Row label="Payment ID" value={details.razorpayPaymentId} />
-            <Row label="Razorpay order" value={details.razorpayOrderId} />
+            {details.manual ? <Row label="Taken by" value="Admin panel" /> : (
+              <>
+                <Row label="Payment ID" value={details.razorpayPaymentId} />
+                <Row label="Razorpay order" value={order.id} />
+              </>
+            )}
           </Card>
         </div>
       </div>

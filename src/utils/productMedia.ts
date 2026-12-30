@@ -13,7 +13,7 @@ import logoUrl from "@/assets/logo.jpeg";
 export async function uploadToS3(file: File, field: string): Promise<string> {
   const failed = new Error(`Could not upload ${file.name}. Please try again.`);
 
-  const res: any = await userRequest({
+  const res = await userRequest({
     url: "/product/presign",
     method: "POST",
     data: { filename: file.name, contentType: file.type, field },
@@ -28,13 +28,6 @@ export async function uploadToS3(file: File, field: string): Promise<string> {
   if (!put?.ok) throw failed;
 
   return res.data.objectKey;
-}
-
-/** userRequest can return an error instead of throwing it */
-export function assertSaved(res: any, fallback: string) {
-  if (res?.status >= 200 && res.status < 300) return;
-  const data = res?.response?.data;
-  throw new Error(data?.message || data?.error || fallback);
 }
 
 // ─── Product details card ─────────────────────────────────────────────────────

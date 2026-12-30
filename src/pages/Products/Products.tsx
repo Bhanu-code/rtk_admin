@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useQuery } from 'react-query';
 import {
   AlertCircle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Eye, Gem, LayoutGrid,
   List, Package, Pencil, Plus, Search, ShoppingBag, SlidersHorizontal, TrendingDown, X,
 } from 'lucide-react';
-import { userRequest } from '@/utils/requestMethods';
+import { useProducts } from '@/utils/queries';
 import AddProductModal from '@/components/AddProductModal';
 import ProductFilters from '@/components/ProductFilters';
 import {
@@ -62,7 +61,7 @@ const StockBadge = ({ quantity }: { quantity?: number | null }) => {
   const key = getStockKey(quantity);
   return (
     <span className={`inline-block whitespace-nowrap text-xs px-2.5 py-1 rounded-full font-medium ${STOCK_BADGE[key]}`}>
-      {key === 'out' ? 'Out of stock' : `${quantity} in stock`}
+      {key === 'out' ? 'Out of stock' : quantity == null ? 'Stock not tracked' : `${quantity} in stock`}
     </span>
   );
 };
@@ -225,21 +224,7 @@ const Products = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [toggledGems, setToggledGems] = useState<Record<string, boolean>>({});
 
-  const { data: AllProducts, isLoading, isError, refetch } = useQuery(
-    'get-all-products',
-    async () => {
-      const res: any = await userRequest({ url: `/product`, method: 'get' });
-      // userRequest returns errors instead of throwing them
-      if (!Array.isArray(res?.data)) throw new Error(res?.message || 'Failed to load products');
-      return res;
-    },
-    {
-      onError: (e: any) => console.error('Failed to fetch products:', e),
-      staleTime: 1000 * 60 * 5, // image URLs from the API expire after 1 hour
-    }
-  );
-
-  const products: AdminProduct[] = useMemo(() => AllProducts?.data ?? [], [AllProducts]);
+  const { list: products, isLoading, isError, refetch } = useProducts();
 
   // ── Current filters ─────────────────────────────────────────────────────────
   const filters = useMemo(() => readFilters(params), [params]);
