@@ -13,7 +13,7 @@ const Orders = () => {
   const navigateTo = useNavigate();
 
   const getAllOrders = () =>
-    userRequest({ url: `/order/get-all-orders/`, method: "get" });
+    userRequest({ url: `/order/get-all-orders`, method: "get" });
 
   const { data: allOrders } = useQuery("get-all-orders", getAllOrders, {
     onError: (error: any) => console.log(error),
@@ -21,15 +21,18 @@ const Orders = () => {
 
   const statusStyles: Record<string, string> = {
     Delivered:  "bg-teal-500/10  text-teal-400   border border-teal-500/20",
-    Processing: "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20",
+    Confirmed:  "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20",
+    Shipped:    "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20",
+    Cancelled:  "bg-slate-500/10 text-slate-400 border border-slate-500/20",
+    "Refund needed": "bg-red-500/10 text-red-400 border border-red-500/20",
     Pending:    "bg-orange-500/10 text-orange-400 border border-orange-500/20",
   };
 
   const StatusIcon = (status: string) => {
     switch (status) {
       case "Delivered":  return <CheckCircle className="h-3.5 w-3.5" />;
-      case "Processing": return <Clock       className="h-3.5 w-3.5" />;
-      case "Pending":    return <AlertCircle className="h-3.5 w-3.5" />;
+      case "Pending":    return <Clock       className="h-3.5 w-3.5" />;
+      case "Refund needed": return <AlertCircle className="h-3.5 w-3.5" />;
       default:           return <Package     className="h-3.5 w-3.5" />;
     }
   };
@@ -46,7 +49,7 @@ const Orders = () => {
   const filtered = orders.filter((o: any) => {
     const matchSearch = !searchTerm ||
       o.id?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      o.userId?.toLowerCase().includes(searchTerm.toLowerCase());
+      `${o.user?.firstname ?? ""} ${o.user?.lastname ?? ""}`.toLowerCase().includes(searchTerm.toLowerCase());
     const matchStatus = statusFilter === "All" || o.status === statusFilter;
     return matchSearch && matchStatus;
   });
@@ -86,9 +89,9 @@ const Orders = () => {
         </div>
         <select className={selectClass} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="All">All Statuses</option>
-          <option value="Pending">Pending</option>
-          <option value="Processing">Processing</option>
-          <option value="Delivered">Delivered</option>
+          {["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled", "Refund needed"].map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
         </select>
         <select className={selectClass} defaultValue="last7days">
           <option value="today">Today</option>
@@ -158,7 +161,9 @@ const Orders = () => {
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <p className="text-sm font-medium text-slate-200">{order?.userId}</p>
+                      <p className="text-sm font-medium text-slate-200">
+                        {[order?.user?.firstname, order?.user?.lastname].filter(Boolean).join(" ") || order?.userId}
+                      </p>
                       <p className="text-xs text-slate-500 mt-0.5">{order?.payment_method}</p>
                     </td>
                     <td className="px-6 py-4">

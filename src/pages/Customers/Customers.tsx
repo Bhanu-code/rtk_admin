@@ -15,7 +15,7 @@ const Customers = () => {
 
   const fetchCustomers = async () => {
     const response = await userRequest({
-      url: `${import.meta.env.VITE_PROXY_URL}/user/get-user/`,
+      url: `${import.meta.env.VITE_PROXY_URL}/user/get-user`,
       method: "get",
       headers: { Authorization: `Bearer ${token}` },
     });
