@@ -15,7 +15,7 @@ import {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type ImageFieldName = "base_img" | "sec_img1" | "sec_img2" | "product_vid" | "product_vid2" | "product_gif";
+type ImageFieldName = "base_img" | "sec_img1" | "sec_img2" | "product_vid" | "product_vid2" | "product_gif" | "thumb_img1" | "thumb_img2";
 
 // interface GemstoneApiResponse {
 //   name: string;
@@ -196,7 +196,7 @@ const FileSlot = ({
 
 const INITIAL_FORM: ProductFormData = {
   base_img: null, sec_img1: null, sec_img2: null, sec_img3: null,
-  product_vid: null, product_vid2: null, product_gif: null,
+  product_vid: null, product_vid2: null, product_gif: null, thumb_img1: null, thumb_img2: null,
   cert_img_url: "", unit_price: "", name: "", description: "",
   sku_code: "", category: "", subcategory: "", gemstone_name: "", quantity: "1",
   actual_price: "", sale_price: "", status: "Draft", origin: "",
@@ -376,7 +376,12 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ onClose }) => 
     set(field, file);
   };
 
-  const handleFileRemove = (field: ImageFieldName) => set(field, null);
+  const handleFileRemove = (field: ImageFieldName) => {
+    set(field, null);
+    // A thumbnail goes with its video
+    if (field === "product_vid") set("thumb_img1", null);
+    if (field === "product_vid2") set("thumb_img2", null);
+  };
 
   // ── Discount display helpers ─────────────────────────────────────────────────
   const discountSummary = React.useMemo(() => {
@@ -430,6 +435,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ onClose }) => 
         product_video_key,
         product_video2_key,
         product_gif_key,
+        video_thumb_key,
+        video2_thumb_key,
       ] = await Promise.all([
         formData.base_img     ? uploadToS3(formData.base_img,     "base_img")     : Promise.resolve(null),
         formData.sec_img1     ? uploadToS3(formData.sec_img1,     "sec_img1")     : Promise.resolve(null),
@@ -438,13 +445,15 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ onClose }) => 
         formData.product_vid  ? uploadToS3(formData.product_vid,  "product_vid")  : Promise.resolve(null),
         formData.product_vid2 ? uploadToS3(formData.product_vid2, "product_vid2") : Promise.resolve(null),
         formData.product_gif  ? uploadToS3(formData.product_gif,  "product_gif")  : Promise.resolve(null),
+        formData.thumb_img1   ? uploadToS3(formData.thumb_img1,   "thumb_img1")   : Promise.resolve(null),
+        formData.thumb_img2   ? uploadToS3(formData.thumb_img2,   "thumb_img2")   : Promise.resolve(null),
       ]);
 
       // Send only text data + S3 keys to the backend (tiny payload, no files)
       toast.loading("Creating product...", { id: toastId, position: "bottom-right" });
       const processed = prepareData();
       const payload: Record<string, any> = {};
-      const fileKeys = ["base_img","sec_img1","sec_img2","sec_img3","product_vid","product_vid2","product_gif"];
+      const fileKeys = ["base_img","sec_img1","sec_img2","sec_img3","product_vid","product_vid2","product_gif","thumb_img1","thumb_img2"];
       Object.keys(processed).forEach(k => { if (!fileKeys.includes(k)) payload[k] = processed[k]; });
 
       // Pass S3 keys so backend stores them (already uploaded, no file transfer needed)
@@ -456,6 +465,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ onClose }) => 
       if (product_video_key)   payload.product_video_key    = product_video_key;
       if (product_video2_key)  payload.product_video2_key   = product_video2_key;
       if (product_gif_key)     payload.product_gif_key      = product_gif_key;
+      if (video_thumb_key)     payload.video_thumb_key      = video_thumb_key;
+      if (video2_thumb_key)    payload.video2_thumb_key     = video2_thumb_key;
 
       await userRequest({
         url: "/product", method: "POST", data: payload,
@@ -786,12 +797,18 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ onClose }) => 
                 <p className={sectionTitle}>Videos &amp; GIF</p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {([
-                    { f: "product_vid"  as ImageFieldName, l: "Product Video 1" },
-                    { f: "product_vid2" as ImageFieldName, l: "Product Video 2" },
-                    { f: "product_gif"  as ImageFieldName, l: "Product GIF"     },
-                  ]).map(({ f, l }) => (
-                    <FileSlot key={f} field={f} label={l} file={formData[f]}
-                      onChange={handleFileChange} onRemove={handleFileRemove} />
+                    { f: "product_vid",  l: "Product Video 1", thumb: "thumb_img1" },
+                    { f: "product_vid2", l: "Product Video 2", thumb: "thumb_img2" },
+                    { f: "product_gif",  l: "Product GIF" },
+                  ] as { f: ImageFieldName; l: string; thumb?: ImageFieldName }[]).map(({ f, l, thumb }) => (
+                    <div key={f} className="space-y-3">
+                      <FileSlot field={f} label={l} file={formData[f]}
+                        onChange={handleFileChange} onRemove={handleFileRemove} />
+                      {thumb && formData[f] && (
+                        <FileSlot field={thumb} label="Thumbnail for this video" file={formData[thumb]}
+                          onChange={handleFileChange} onRemove={handleFileRemove} />
+                      )}
+                    </div>
                   ))}
                 </div>
               </div>

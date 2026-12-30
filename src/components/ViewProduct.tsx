@@ -260,13 +260,13 @@ const ViewProduct = () => {
                 {/* Videos */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {[
-                    { key: "product_vid_url", label: "Product Video 1" },
-                    { key: "product_video2_url", label: "Product Video 2" },
-                  ].map(({ key, label }) => (
+                    { key: "product_vid_url", label: "Product Video 1", thumb: product.video_thumb_url },
+                    { key: "product_video2_url", label: "Product Video 2", thumb: product.video2_thumb_url },
+                  ].map(({ key, label, thumb }) => (
                     <div key={key}>
                       <p className="text-xs font-medium mb-3" style={{ color: text.muted }}>{label}</p>
                       {product[key] ? (
-                        <video controls className="w-full rounded-2xl" style={{ border: border.subtle }}>
+                        <video controls poster={thumb ? smallPhoto(thumb, 1080) : undefined} className="w-full rounded-2xl" style={{ border: border.subtle }}>
                           <source src={product[key]} type="video/mp4" />
                         </video>
                       ) : (
