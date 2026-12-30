@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Gem, Plus } from "lucide-react";
 import { Empty, Loaded, Page, SearchBox, inputCls, primaryBtn } from "@/components/admin/ui";
 import { userRequest } from "@/utils/requestMethods";
+import { smallPhoto } from "@/utils/photos";
 
 interface Gemstone { id: string; name: string; imageUrl?: string | null; description?: string; alternateNames?: string[]; featured?: boolean }
 
@@ -33,7 +34,7 @@ const Gemblogs = () => {
           {found.map((g) => (
             <Link key={g.id} to={`/home/gemblogs/${g.id}`} className="overflow-hidden rounded-2xl border border-white/5 bg-slate-900 hover:border-white/20">
               <div className="relative flex aspect-square items-center justify-center bg-slate-950">
-                {g.imageUrl ? <img src={g.imageUrl} alt="" loading="lazy" className="h-full w-full object-contain p-6" /> : <Gem className="h-10 w-10 text-slate-700" />}
+                {g.imageUrl ? <img src={smallPhoto(g.imageUrl, 320)} alt="" loading="lazy" className="h-full w-full object-contain p-6" /> : <Gem className="h-10 w-10 text-slate-700" />}
                 {g.featured && <span className="absolute right-2 top-2 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-medium text-amber-950">Featured</span>}
               </div>
               <div className="p-4">

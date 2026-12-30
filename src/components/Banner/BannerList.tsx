@@ -15,6 +15,7 @@ import {
 import { userRequest } from '@/utils/requestMethods';
 import { toast } from 'sonner';
 import { Loaded } from '@/components/admin/ui';
+import { smallPhoto } from "@/utils/photos";
 
 interface Banner {
   id: number;
@@ -138,7 +139,7 @@ const BannerList: React.FC = () => {
                 <div className="relative h-44 bg-slate-950">
                   {banner.imageUrl ? (
                     <img
-                      src={banner.imageUrl}
+                      src={smallPhoto(banner.imageUrl, 640)}
                       alt={banner.title}
                       className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
                     />

@@ -5,6 +5,7 @@ import { Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import logoUrl from "@/assets/logo.jpeg";
 import { detailsCardHtml } from "@/utils/productMedia";
+import { smallPhoto } from "@/utils/photos";
 
 interface Props {
   formData: Record<string, any>;
@@ -54,7 +55,7 @@ const CertificateSection = ({ formData, photo, certificate, onCertificate, onNum
 
       <div className="border border-white/5 rounded-xl p-3 bg-white/[0.02] overflow-auto">
         {certificateSrc ? (
-          <img src={certificateSrc} alt="Lab certificate" className="mx-auto max-h-[420px] object-contain" />
+          <img src={smallPhoto(certificateSrc, 1080)} alt="Lab certificate" className="mx-auto max-h-[420px] object-contain" />
         ) : (
           <div
             className="mx-auto w-[720px]"

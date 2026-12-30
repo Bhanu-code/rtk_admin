@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Loader2, Edit3, ArrowLeft, Star, Calendar, RefreshCw, ShoppingBag, Tag } from "lucide-react";
 import { useProducts } from "@/utils/queries";
 import { userRequest } from "@/utils/requestMethods";
+import { smallPhoto } from "@/utils/photos";
 
 interface GemstoneData {
   id: string;
@@ -111,7 +112,7 @@ const AttachedProducts = ({ gemblogId }: { gemblogId: string }) => {
                 <div className="relative aspect-square bg-slate-800 overflow-hidden">
                   {product.base_img_url ? (
                     <img
-                      src={product.base_img_url}
+                      src={smallPhoto(product.base_img_url, 640)}
                       alt=""
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
@@ -261,7 +262,7 @@ const GemDetails = () => {
               <div className="relative rounded-2xl overflow-hidden bg-slate-900 border border-white/10 aspect-square">
                 {gemData.imageUrl ? (
                   <img
-                    src={gemData.imageUrl}
+                    src={smallPhoto(gemData.imageUrl, 1080)}
                     alt={gemData.name}
                     className="w-full h-full object-contain p-8 transition-transform duration-500 hover:scale-105"
                     onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
