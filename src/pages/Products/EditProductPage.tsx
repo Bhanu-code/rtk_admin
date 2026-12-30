@@ -20,24 +20,25 @@ import { smallPhoto } from "@/utils/photos";
 
 type ImageFieldName =
   | "base_img" | "sec_img1" | "sec_img2" | "sec_img3"
-  | "product_vid" | "product_vid2" | "product_gif";
+  | "product_vid" | "product_vid2" | "product_gif" | "thumb_img1" | "thumb_img2";
 
 // The API calls the second video product_video2, not product_vid2
 const URL_KEYS: Record<ImageFieldName, string> = {
   base_img: "base_img_url", sec_img1: "sec_img1_url", sec_img2: "sec_img2_url", sec_img3: "sec_img3_url",
   product_vid: "product_vid_url", product_vid2: "product_video2_url", product_gif: "product_gif_url",
+  thumb_img1: "video_thumb_url", thumb_img2: "video2_thumb_url",
 };
 
 interface ProductFormData {
   [key: string]: any;
   base_img: File | null; sec_img1: File | null; sec_img2: File | null;
   sec_img3: File | null; product_vid: File | null; product_vid2: File | null;
-  product_gif: File | null;
+  product_gif: File | null; thumb_img1: File | null; thumb_img2: File | null;
 
   base_img_url: string | null; sec_img1_url: string | null;
   sec_img2_url: string | null; sec_img3_url: string | null;
   product_vid_url: string | null; product_video2_url: string | null;
-  product_gif_url: string | null;
+  product_gif_url: string | null; video_thumb_url: string | null; video2_thumb_url: string | null;
 
   unit_price: string; name: string; description: string; sku_code: string;
   category: string; subcategory: string; gemstone_name: string; quantity: string;
@@ -206,9 +207,9 @@ const EditProductForm = () => {
 
   const [formData, setFormData] = useState<ProductFormData>({
     base_img: null, sec_img1: null, sec_img2: null, sec_img3: null,
-    product_vid: null, product_vid2: null, product_gif: null,
+    product_vid: null, product_vid2: null, product_gif: null, thumb_img1: null, thumb_img2: null,
     base_img_url: null, sec_img1_url: null, sec_img2_url: null, sec_img3_url: null,
-    product_vid_url: null, product_video2_url: null, product_gif_url: null,
+    product_vid_url: null, product_video2_url: null, product_gif_url: null, video_thumb_url: null, video2_thumb_url: null,
     unit_price: "", name: "", description: "", sku_code: "",
     category: "", subcategory: "", gemstone_name: "", quantity: "1",
     actual_price: "", sale_price: "", status: "Draft", origin: "",
@@ -316,13 +317,15 @@ const EditProductForm = () => {
       product_vid_url:    product.product_vid_url          || null,
       product_video2_url: product.product_video2_url       || null,
       product_gif_url:    product.product_gif_url          || null,
+      video_thumb_url:    product.video_thumb_url          || null,
+      video2_thumb_url:   product.video2_thumb_url         || null,
       gemblog_id:         product.gemblog_id ?? "",
       certificate_no:     hasLabCertificate ? attr.certificate_no ?? "" : "", // others were random
       discount_type:      "amount",
       discount_value:     discount > 0 ? String(discount) : "",
       // Chosen files have been uploaded by now, or the page was just opened
       base_img: null, sec_img1: null, sec_img2: null, sec_img3: null,
-      product_vid: null, product_vid2: null, product_gif: null,
+      product_vid: null, product_vid2: null, product_gif: null, thumb_img1: null, thumb_img2: null,
     }));
   }, [response]);
 
@@ -440,7 +443,12 @@ const EditProductForm = () => {
   };
 
   const handleFileRemove = (field: ImageFieldName) =>
-    setFormData(p => ({ ...p, [field]: null, [URL_KEYS[field]]: null }));
+    setFormData(p => ({
+      ...p, [field]: null, [URL_KEYS[field]]: null,
+      // A thumbnail goes with its video
+      ...(field === "product_vid" && { thumb_img1: null, video_thumb_url: null }),
+      ...(field === "product_vid2" && { thumb_img2: null, video2_thumb_url: null }),
+    }));
 
   // ── Discount display helpers ─────────────────────────────────────────────────
   const discountSummary = React.useMemo(() => {
@@ -491,6 +499,8 @@ const EditProductForm = () => {
         { field: "product_vid",  backend: "product_video"  },
         { field: "product_vid2", backend: "product_video2" },
         { field: "product_gif",  backend: "product_gif"    },
+        { field: "thumb_img1",   backend: "video_thumb"    },
+        { field: "thumb_img2",   backend: "video2_thumb"   },
       ];
       for (const { field } of files) delete data[field];
       delete data.sec_img3;
@@ -876,14 +886,22 @@ const EditProductForm = () => {
                   <p className={sectionTitle}>Videos &amp; GIF</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     {([
-                      { f: "product_vid"  as ImageFieldName, l: "Product Video 1", urlKey: "product_vid_url"    },
-                      { f: "product_vid2" as ImageFieldName, l: "Product Video 2", urlKey: "product_video2_url" },
-                      { f: "product_gif"  as ImageFieldName, l: "Product GIF",     urlKey: "product_gif_url"    },
-                    ]).map(({ f, l, urlKey }) => (
-                      <FileSlot key={f} field={f} label={l}
-                        file={formData[f]} existingUrl={formData[urlKey] as string | null}
-                        onChange={handleFileChange} onRemove={handleFileRemove}
-                      />
+                      { f: "product_vid",  l: "Product Video 1", thumb: "thumb_img1" },
+                      { f: "product_vid2", l: "Product Video 2", thumb: "thumb_img2" },
+                      { f: "product_gif",  l: "Product GIF" },
+                    ] as { f: ImageFieldName; l: string; thumb?: ImageFieldName }[]).map(({ f, l, thumb }) => (
+                      <div key={f} className="space-y-3">
+                        <FileSlot field={f} label={l}
+                          file={formData[f]} existingUrl={formData[URL_KEYS[f]]}
+                          onChange={handleFileChange} onRemove={handleFileRemove}
+                        />
+                        {thumb && (formData[f] || formData[URL_KEYS[f]]) && (
+                          <FileSlot field={thumb} label="Thumbnail for this video"
+                            file={formData[thumb]} existingUrl={formData[URL_KEYS[thumb]]}
+                            onChange={handleFileChange} onRemove={handleFileRemove}
+                          />
+                        )}
+                      </div>
                     ))}
                   </div>
                 </div>
