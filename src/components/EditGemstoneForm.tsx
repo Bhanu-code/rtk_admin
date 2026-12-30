@@ -10,6 +10,7 @@ import { Loader2, Upload, ArrowLeft, Save, ImageIcon, Plus, Trash2 } from "lucid
 import { FormattedPasteArea } from "./blog/WhoShouldWear";
 import { ClientOnly } from "remix-utils/client-only";
 import { useMutation, useQuery, useQueryClient } from "react-query";
+import { getAuthHeader } from "@/utils/requestMethods";
 import { toast } from "sonner";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -164,7 +165,7 @@ const EditGemstoneForm = ({ gemstoneId: propId, onSuccess }: EditGemstoneFormPro
 
       const res = await fetch(
         `${import.meta.env.VITE_PROXY_URL}/gemstones/${id}`,
-        { method: "PUT", body: fd }
+        { method: "PUT", body: fd, headers: getAuthHeader() }
       );
       if (!res.ok) {
         const err = await res.json();

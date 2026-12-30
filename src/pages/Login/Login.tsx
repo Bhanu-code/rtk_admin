@@ -5,7 +5,6 @@ import { useNavigate } from 'react-router-dom';
 import { useFormik } from 'formik';
 import { publicRequest } from '@/utils/requestMethods';
 import { useMutation } from 'react-query';
-import { toast } from 'sonner';
 import { loginFail, loginSuccess } from '@/redux/userRedux';
 import { BeatLoader } from "react-spinners";
 
@@ -19,8 +18,14 @@ const Login = () => {
     onSubmit: () => {},
   });
 
-  const loginUserMethod = (formData: any) =>
-    publicRequest({ url: `/auth/login`, method: "post", data: formData });
+  const loginUserMethod = async (formData: any) => {
+    const response: any = await publicRequest({ url: `/auth/login`, method: "post", data: formData });
+    // publicRequest can return an error instead of throwing it
+    if (!response?.data?.token) {
+      throw new Error(response?.response?.data?.error ?? "Could not log in. Please try again.");
+    }
+    return response;
+  };
 
   const { mutate: loginUser, isLoading } = useMutation('login', loginUserMethod, {
     onSuccess: (response: any) => {
@@ -28,8 +33,7 @@ const Login = () => {
       navigateTo('/home/dashboard/');
     },
     onError: (error: any) => {
-      dispatch(loginFail(error || undefined));
-      toast.error(error.message || "Something went wrong", { position: 'bottom-right', duration: 2000 });
+      dispatch(loginFail({ error: error?.message || "Something went wrong" })); // also shows the toast
     },
   });
 

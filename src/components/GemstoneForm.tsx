@@ -15,6 +15,7 @@ import { Loader2, Upload, Plus, Trash2 } from "lucide-react";
 import { FormattedPasteArea } from "./blog/WhoShouldWear";
 import { ClientOnly } from "remix-utils/client-only";
 import { useMutation,  useQueryClient } from "react-query";
+import { getAuthHeader } from "@/utils/requestMethods";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 
@@ -197,6 +198,7 @@ const GemstoneForm = () => {
       const response = await fetch(`${import.meta.env.VITE_PROXY_URL}/gemstones`, {
         method: "POST",
         body: data,
+        headers: getAuthHeader(),
       });
       if (!response.ok) {
         const error = await response.json();
