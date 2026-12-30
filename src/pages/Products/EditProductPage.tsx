@@ -13,7 +13,7 @@ import {
   Gem, Percent, Hash, Lock,
 } from "lucide-react";
 import CertificateSection from "@/components/CertificateSection";
-import { assertSaved, createDetailsCard, uploadToS3 } from "@/utils/productMedia";
+import { createDetailsCard, uploadToS3 } from "@/utils/productMedia";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -509,8 +509,7 @@ const EditProductForm = () => {
         data.certificate_no = "";
       }
 
-      const res = await userRequest({ url: `/product/${id}`, method: "PUT", data });
-      assertSaved(res, "Failed to update product");
+      await userRequest({ url: `/product/${id}`, method: "PUT", data });
 
       queryClient.invalidateQueries(["get-product", id]);
       queryClient.invalidateQueries("get-all-products");
@@ -1090,7 +1089,7 @@ const EditProductForm = () => {
                       {/* Discount type toggle */}
                       <div>
                         <label className={labelCls}>Discount Type</label>
-                        <div className="flex rounded-lg overflow-hidden border border-white/8">
+                        <div className="flex rounded-lg overflow-hidden border border-white/10">
                           <button type="button"
                             onClick={() => setFormData(p => ({ ...p, discount_type: "percentage", discount_value: "" }))}
                             className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-medium transition-all duration-200 ${
@@ -1215,7 +1214,7 @@ const EditProductForm = () => {
                 {activeTab !== "basic" && (
                   <button type="button"
                     onClick={() => setActiveTab(TABS[TABS.findIndex(t => t.id === activeTab) - 1].id)}
-                    className="flex-1 sm:flex-initial px-4 py-2 text-sm text-slate-400 hover:text-white bg-white/5 hover:bg-white/8 border border-white/5 rounded-lg transition-all"
+                    className="flex-1 sm:flex-initial px-4 py-2 text-sm text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/5 rounded-lg transition-all"
                   >← Back</button>
                 )}
                 {activeTab !== "pricing" ? (

@@ -40,6 +40,10 @@ const userSlice = createSlice({
             state.error = action.payload.error;
             toast.error(action.payload.error, { position:"bottom-right", duration: 2000 });
         },
+        nameChanged: (state, action) => {
+            state.firstName = action.payload.firstname;
+            state.lastName = action.payload.lastname;
+        },
         logOut: (state) => {
             Object.assign(state, initialState);
             toast.info('Logged out successfully', { position: "bottom-right", duration: 2000 });
@@ -55,5 +59,5 @@ const userSlice = createSlice({
     },
 });
 
-export const { loginStart, loginSuccess, loginFail, logOut, sessionExpired, resetLoginState } = userSlice.actions;
+export const { loginStart, loginSuccess, loginFail, nameChanged, logOut, sessionExpired, resetLoginState } = userSlice.actions;
 export default userSlice.reducer;

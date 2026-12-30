@@ -1,13 +1,12 @@
 import { userRequest } from '@/utils/requestMethods';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery } from 'react-query';
+import { useMutation, useQuery, useQueryClient } from 'react-query';
 import { useState } from 'react';
 import {
   X, Edit, DollarSign, Award, Image as ImageIcon,
   Package,  ArrowLeft, AlertCircle,
 } from 'lucide-react';
 import ConfirmDelete from "./ConfirmDelete";
-import { assertSaved } from "@/utils/productMedia";
 import { toast } from "sonner";
 
 interface ImageModalProps {
@@ -68,6 +67,7 @@ const ViewProduct = () => {
   const { id } = useParams();
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const formatPrice = (value: unknown): string => {
     if (!value || value === 'null') return '—';
@@ -98,9 +98,6 @@ const ViewProduct = () => {
           src={imageUrl}
           alt="Full size"
           className="w-full rounded-2xl shadow-2xl max-h-[85vh] object-contain"
-          onError={(e) => {
-            (e.currentTarget as HTMLImageElement).src = '/placeholder-image.png';
-          }}
         />
       </div>
     </div>
@@ -120,12 +117,11 @@ const ViewProduct = () => {
 
   /* Delete Mutation */
   const { mutate: deleteProduct, isLoading: isDeleting } = useMutation(
-    async () => assertSaved(
-      await userRequest({ url: `/product/${id}`, method: "DELETE" }), "Failed to delete product"
-    ),
+    () => userRequest({ url: `/product/${id}`, method: "DELETE" }),
     {
       onSuccess: () => {
         toast.success("Product deleted successfully");
+        queryClient.invalidateQueries("get-all-products");
         navigate("/home/products");
       },
       onError: (error: any) => {
@@ -155,9 +151,6 @@ const ViewProduct = () => {
             src={src}
             alt={alt}
             className="w-full h-40 sm:h-56 md:h-64 object-contain bg-slate-950 transition-transform duration-300 group-hover:scale-105"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).src = '/placeholder-image.png';
-            }}
           />
           <div
             className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"

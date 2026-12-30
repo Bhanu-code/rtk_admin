@@ -1,9 +1,4 @@
 import { useRef, useState, useEffect, useCallback, useMemo } from 'react';
-import { Card, CardContent } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { ClientOnly } from 'remix-utils/client-only';
-import { Button } from '../ui/button';
-
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
 
@@ -13,21 +8,7 @@ interface FormattedPasteAreaProps {
   onChange: (content: string) => void;
 }
 
-interface WhoShouldWearProps {
-  formData: {
-    wearingGuidelines: {
-      whoShouldWear: string;
-    };
-  };
-  handleInputChange: (section: string, field: string, value: string) => void;
-}
-
-// type HeadingSizes = {
-//   [key in 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6']: string;
-// };
-
 const FormattedPasteArea = ({ content, onChange }: FormattedPasteAreaProps) => {
-  const quillRef = useRef(null);
   const [localContent, setLocalContent] = useState(content);
   const isInternalChange = useRef(false);
   const prevContentRef = useRef(content);
@@ -41,9 +22,8 @@ const FormattedPasteArea = ({ content, onChange }: FormattedPasteAreaProps) => {
     isInternalChange.current = false;
   }, [content]);
 
-  // Debounced change handler to reduce re-renders
   const handleEditorChange = useCallback(
-    (newContent:any) => {
+    (newContent: string) => {
       isInternalChange.current = true;
       setLocalContent(newContent);
       prevContentRef.current = newContent;
@@ -89,24 +69,6 @@ const FormattedPasteArea = ({ content, onChange }: FormattedPasteAreaProps) => {
     'blockquote', 'code-block',
     'link'
   ];
-
-  // Handle external content updates
-  useEffect(() => {
-    if (content !== prevContentRef.current && !isInternalChange.current) {
-      setLocalContent(content);
-      prevContentRef.current = content;
-    }
-    isInternalChange.current = false;
-  }, [content]);
-
-  // Improved change handler with debouncing
-  // const handleEditorChange = useCallback((newContent) => {
-  //   isInternalChange.current = true;
-  //   setLocalContent(newContent);
-  //   if (typeof onChange === 'function') {
-  //     onChange(newContent);
-  //   }
-  // }, [onChange]);
 
   return (
     <div className="formatted-paste-area">
@@ -169,7 +131,6 @@ const FormattedPasteArea = ({ content, onChange }: FormattedPasteAreaProps) => {
         `}
       </style>
       <ReactQuill
-        ref={quillRef}
         theme="snow"
         value={localContent}
         onChange={handleEditorChange}
@@ -182,99 +143,3 @@ const FormattedPasteArea = ({ content, onChange }: FormattedPasteAreaProps) => {
 };
 
 export default FormattedPasteArea;
-// export FormattedPasteArea;
-
-const WhoShouldWear = ({ formData, handleInputChange }: WhoShouldWearProps) => {
-
-  const saveToJson = () => {
-    try {
-      const jsonData = JSON.stringify({
-        wearingGuidelines: {
-          whoShouldWear: formData.wearingGuidelines.whoShouldWear
-        }
-      }, null, 2);
-      
-      const blob = new Blob([jsonData], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'wearing-guidelines.json';
-      
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    } catch (error) {
-      console.error('Error saving JSON:', error);
-    }
-  };
-
-  const handleFileUpload = (event:any) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const jsonContent = JSON.parse(e.target?.result as string);
-        handleInputChange(
-          'wearingGuidelines',
-          'whoShouldWear',
-          jsonContent.wearingGuidelines.whoShouldWear
-        );
-      } catch (error) {
-        console.error('Error parsing JSON:', error);
-      }
-    };
-    reader.readAsText(file);
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="space-y-4">
-        <Label className="text-base font-medium">
-          Who Should Wear This Gemstone
-        </Label>
-        <Card>
-          <CardContent className="pt-4">
-            <ClientOnly fallback={
-              <div className="h-[200px] flex items-center justify-center bg-gray-50">
-                Loading editor...
-              </div>
-            }>
-              {() => (
-                <FormattedPasteArea
-                  content={formData.wearingGuidelines.whoShouldWear}
-                  onChange={(content) => handleInputChange('wearingGuidelines', 'whoShouldWear', content)}
-                />
-              )}
-            </ClientOnly>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Add JSON import/export buttons */}
-      <div className="flex gap-4">
-        <Button onClick={saveToJson}>
-          Save to JSON
-        </Button>
-        <div>
-          <input
-            type="file"
-            accept=".json"
-            onChange={handleFileUpload}
-            style={{ display: 'none' }}
-            id="jsonFileInput"
-          />
-          <Button 
-            onClick={() => document.getElementById('jsonFileInput')?.click()}
-          >
-            Load from JSON
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export  {WhoShouldWear ,FormattedPasteArea} ;

@@ -32,6 +32,7 @@ export interface AdminProduct {
   sale_price?: number | null;
   status?: string | null;
   base_img_url?: string | null;
+  gemblog_id?: string | null;
   created_at?: string | null;
   attributes?: ProductAttributes | null;
 }
@@ -117,9 +118,9 @@ const measured = (v: number | null | undefined): number | null =>
 export const getPrice = (p: AdminProduct): number => p.sale_price || p.actual_price || 0;
 
 export const getStockKey = (qty: number | null | undefined): "in" | "low" | "out" => {
-  const q = qty ?? 0;
-  if (q <= 0) return "out";
-  return q <= 10 ? "low" : "in";
+  if (qty == null) return "in"; // stock is not tracked, and the website keeps selling it
+  if (qty <= 0) return "out";
+  return qty <= 10 ? "low" : "in";
 };
 
 const STOCK_LABELS: Record<string, string> = {

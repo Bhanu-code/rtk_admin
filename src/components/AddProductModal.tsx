@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import CertificateSection from "@/components/CertificateSection";
-import { assertSaved, createDetailsCard, uploadToS3 } from "@/utils/productMedia";
+import { createDetailsCard, uploadToS3 } from "@/utils/productMedia";
 import { useQueryClient } from "react-query";
 import { toast } from "sonner";
 import { userRequest } from "@/utils/requestMethods";
@@ -457,11 +457,10 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ onClose }) => 
       if (product_video2_key)  payload.product_video2_key   = product_video2_key;
       if (product_gif_key)     payload.product_gif_key      = product_gif_key;
 
-      const res = await userRequest({
+      await userRequest({
         url: "/product", method: "POST", data: payload,
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       });
-      assertSaved(res, "Failed to create product");
 
       toast.success("Product created!", { id: toastId, position: "bottom-right" });
       queryClient.invalidateQueries("get-all-products");
@@ -985,7 +984,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ onClose }) => 
                     {/* Discount type toggle */}
                     <div>
                       <label className={labelCls}>Discount Type</label>
-                      <div className="flex rounded-lg overflow-hidden border border-white/8">
+                      <div className="flex rounded-lg overflow-hidden border border-white/10">
                         <button type="button"
                           onClick={() => setFormData(p => ({ ...p, discount_type: "percentage", discount_value: "" }))}
                           className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-medium transition-all duration-200 ${
@@ -1111,7 +1110,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ onClose }) => 
             {activeTab !== "basic" && (
               <button type="button"
                 onClick={() => setActiveTab(TABS[TABS.findIndex(t => t.id === activeTab) - 1].id)}
-                className="flex-1 sm:flex-initial px-4 py-2 text-sm text-slate-400 hover:text-white bg-white/5 hover:bg-white/8 border border-white/5 rounded-lg transition-all"
+                className="flex-1 sm:flex-initial px-4 py-2 text-sm text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/5 rounded-lg transition-all"
               >← Back</button>
             )}
             {activeTab !== "pricing" ? (

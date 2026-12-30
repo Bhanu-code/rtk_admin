@@ -34,7 +34,7 @@ const OfferAdminPanel = () => {
         method: 'GET',
         headers: { Authorization: `Bearer ${token}` },
       });
-      return Array.isArray(response.data) ? response.data : [];
+      return response.data;
     },
     {
       refetchOnWindowFocus: false,
@@ -78,6 +78,7 @@ const OfferAdminPanel = () => {
     if (!editOffer) return;
 
     try {
+      if (!editOffer.content.trim()) throw new Error('Enter the offer text');
       setIsSubmitting(true);
       await userRequest({
         url: `/offers/${editOffer.id}`,
@@ -130,7 +131,7 @@ const OfferAdminPanel = () => {
       refetch();
       toast.success(`Offer ${!currentStatus ? 'activated' : 'deactivated'}`);
     } catch (err: any) {
-      toast.error("Failed to update status");
+      toast.error(err.message);
     }
   };
 
@@ -138,9 +139,9 @@ const OfferAdminPanel = () => {
     <div className="p-4 sm:p-6 space-y-6 bg-[#020617] min-h-screen">
       <Card className="border-white/10 bg-slate-900">
         <CardHeader>
-          <CardTitle className="text-xl sm:text-2xl text-white">Navbar Offer Management</CardTitle>
+          <CardTitle className="text-xl sm:text-2xl text-white">Offer bar</CardTitle>
           <CardDescription className="text-slate-400">
-            Manage promotional offers shown in the navigation bar
+            The line at the top of the website. One offer is shown at a time, so turning one on turns the others off.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-8 px-4 sm:px-6">
@@ -193,8 +194,8 @@ const OfferAdminPanel = () => {
           {/* Offers Table */}
           <div>
             <div className="flex items-center justify-between gap-3 mb-4">
-              <h3 className="text-base sm:text-lg font-semibold text-white">Active Offers ({offers.length})</h3>
-              <Button variant="outline" size="sm" onClick={() => refetch()}>
+              <h3 className="text-base sm:text-lg font-semibold text-white">All offers ({offers.length})</h3>
+              <Button variant="outline" size="sm" className="border-white/10 bg-transparent text-slate-300 hover:bg-white/5 hover:text-white" onClick={() => refetch()}>
                 Refresh
               </Button>
             </div>
@@ -229,7 +230,7 @@ const OfferAdminPanel = () => {
                             <Textarea
                               value={editOffer.content}
                               onChange={(e) => setEditOffer({ ...editOffer, content: e.target.value })}
-                              className="min-h-[60px] bg-slate-800 border-white/10"
+                              className="min-h-[60px] bg-slate-800 border-white/10 text-white"
                             />
                           ) : (
                             <span className="line-clamp-2">{offer.content}</span>
@@ -275,6 +276,8 @@ const OfferAdminPanel = () => {
                                 </Button>
                                 <Button
                                   variant="ghost"
+                                  aria-label="Cancel editing"
+                                  className="text-slate-300 hover:bg-white/5 hover:text-white"
                                   size="sm"
                                   onClick={() => setEditOffer(null)}
                                 >
@@ -285,6 +288,8 @@ const OfferAdminPanel = () => {
                               <>
                                 <Button
                                   variant="ghost"
+                                  aria-label="Edit offer"
+                                  className="text-slate-400 hover:bg-white/5 hover:text-white"
                                   size="sm"
                                   onClick={() => handleEditOffer(offer)}
                                 >
@@ -292,6 +297,7 @@ const OfferAdminPanel = () => {
                                 </Button>
                                 <Button
                                   variant="ghost"
+                                  aria-label="Delete offer"
                                   size="sm"
                                   onClick={() => handleDeleteOffer(offer.id)}
                                   className="text-red-400 hover:text-red-500 hover:bg-red-500/10"

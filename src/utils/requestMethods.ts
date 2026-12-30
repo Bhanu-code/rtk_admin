@@ -21,14 +21,12 @@ client.interceptors.response.use(
   }
 );
 
-// Errors are returned, not thrown, because existing pages rely on that. The exception
-// is a refused request (401/403), which must never look like a successful save.
-const onError = (error: any) => {
-  const status = error?.response?.status;
-  if (status === 401 || status === 403) {
-    throw new Error(error.response.data?.error ?? 'You are not allowed to do that');
-  }
-  return error;
+// Every failure is thrown with a message that can be shown as it is
+const onError = (error: any): never => {
+  const data = error?.response?.data;
+  const message = data?.error ?? data?.message
+    ?? (error?.response ? 'Something went wrong. Please try again.' : 'Could not reach the server. Check your connection and try again.');
+  throw new Error(message);
 };
 
 export const publicRequest = ({ ...options }) => client(options).catch(onError);
