@@ -7,6 +7,7 @@ import {
   Package,  ArrowLeft, AlertCircle,
 } from 'lucide-react';
 import ConfirmDelete from "./ConfirmDelete";
+import { assertSaved } from "@/utils/productMedia";
 import { toast } from "sonner";
 
 interface ImageModalProps {
@@ -119,7 +120,9 @@ const ViewProduct = () => {
 
   /* Delete Mutation */
   const { mutate: deleteProduct, isLoading: isDeleting } = useMutation(
-    () => userRequest({ url: `/product/${id}`, method: "DELETE" }),
+    async () => assertSaved(
+      await userRequest({ url: `/product/${id}`, method: "DELETE" }), "Failed to delete product"
+    ),
     {
       onSuccess: () => {
         toast.success("Product deleted successfully");
@@ -256,7 +259,7 @@ const ViewProduct = () => {
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
                     <ProductImage src={product.sec_img1_url} alt="Secondary 1" />
                     <ProductImage src={product.sec_img2_url} alt="Secondary 2" />
-                    <ProductImage src={product.sec_img3_url} alt="Certificate / Secondary 3" className="col-span-2 sm:col-span-1" />
+                    <ProductImage src={product.sec_img3_url} alt="Secondary 3" className="col-span-2 sm:col-span-1" />
                   </div>
                 </div>
 
@@ -351,10 +354,24 @@ const ViewProduct = () => {
               </div>
             </SectionCard>
 
+            {/* What customers see as the certificate */}
+            <SectionCard icon={Award} title={product.cert_kind === "lab" ? "Lab Certificate" : "Product Details Card"}>
+              {product.cert_kind === "lab" || product.cert_kind === "card" ? (
+                <ProductImage src={product.cert_img_url} alt="Certificate" className="w-full" />
+              ) : (
+                <p className="text-sm" style={{ color: text.secondary }}>
+                  {product.cert_kind === "old"
+                    ? "This product has an old automatic certificate, which customers no longer see. "
+                    : "Nothing saved yet. "}
+                  Open Edit and save to create a details card, or upload a lab certificate there.
+                </p>
+              )}
+            </SectionCard>
+
             {/* Certificate & Gemstone Details */}
             <SectionCard icon={Award} title="Certificate & Gemstone Details">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5 text-sm">
-                <FieldRow label="Certificate No" value={attribute?.certificate_no} />
+                <FieldRow label="Certificate No" value={product.cert_kind === "lab" ? attribute?.certificate_no : null} />
                 <FieldRow label="Species" value={attribute?.species} />
                 <FieldRow label="Color" value={attribute?.color} />
                 <FieldRow label="Shape & Cut" value={attribute?.shape_cut} />
