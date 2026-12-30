@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "react-query";
+import { useQuery, useQueryClient } from "react-query";
 import { toast } from "sonner";
 import { userRequest } from "@/utils/requestMethods";
 import { useSelector } from "react-redux";
 import { useParams, useNavigate } from "react-router-dom";
 import { gemstoneProperties } from "@/utils/constants";
-import html2canvas from "html2canvas";
 import { ClipLoader } from "react-spinners";
 import {
   X, Upload, ChevronDown, Save,
@@ -13,7 +12,8 @@ import {
   CheckCircle, ArrowLeft, Loader2,
   Gem, Percent, Hash, Lock,
 } from "lucide-react";
-import CertificateGenerator from "@/components/CertificateGenerator";
+import CertificateSection from "@/components/CertificateSection";
+import { assertSaved, createDetailsCard, uploadToS3 } from "@/utils/productMedia";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -21,10 +21,11 @@ type ImageFieldName =
   | "base_img" | "sec_img1" | "sec_img2" | "sec_img3"
   | "product_vid" | "product_vid2" | "product_gif";
 
-interface GemstoneApiResponse {
-  name: string;
-  alternateNames?: string[] | string;
-}
+// The API calls the second video product_video2, not product_vid2
+const URL_KEYS: Record<ImageFieldName, string> = {
+  base_img: "base_img_url", sec_img1: "sec_img1_url", sec_img2: "sec_img2_url", sec_img3: "sec_img3_url",
+  product_vid: "product_vid_url", product_vid2: "product_video2_url", product_gif: "product_gif_url",
+};
 
 interface ProductFormData {
   [key: string]: any;
@@ -127,7 +128,7 @@ const FilePreview = ({
 
   const src = objectUrl || existingUrl || null;
   if (!src) return null;
-  const isVideo = file?.type?.startsWith("video/") || !!(existingUrl?.match(/\.(mp4|webm|mov)$/i));
+  const isVideo = file?.type?.startsWith("video/") || !!(existingUrl?.match(/\.(mp4|webm|mov)(\?|$)/i));
 
   return (
     <div className="relative mt-2 rounded-xl overflow-hidden border border-white/10 group">
@@ -195,9 +196,9 @@ const EditProductForm = () => {
   const [selectedSpecies,         setSelectedSpecies        ] = useState("");
   const [dimensionString,         setDimensionString        ] = useState("");
   const [isGemstone,              setIsGemstone             ] = useState(false);
-  const [gemstoneOptions,         setGemstoneOptions        ] = useState<{ name: string; alternateNames: string[] }[]>([]);
-  const [isLoadingGemstones,      setIsLoadingGemstones     ] = useState(true);
-  const [isGeneratingCertificate, setIsGeneratingCertificate] = useState(false);
+  const [isSaving,                setIsSaving               ] = useState(false);
+  // A new file, the saved certificate's URL, or null when the details card is used
+  const [labCertificate,          setLabCertificate         ] = useState<File | string | null>(null);
   const [gemDropdownOpen,         setGemDropdownOpen        ] = useState(false);
   const [gemblogs,                setGemblogs               ] = useState<{id: string; name: string}[]>([]);
   const [loadingGemblogs,         setLoadingGemblogs        ] = useState(false);
@@ -215,7 +216,7 @@ const EditProductForm = () => {
     treatment: "", certification: "", color: "", transparency: "",
     ref_index: "", hardness: "", sp_gravity: "", inclusion: "",
     species: "", variety: "", other_chars: "", shape_cut: "",
-    certificate_no: `GEM-${Math.floor(10000 + Math.random() * 90000)}`,
+    certificate_no: "",
     gemblog_id: "",
     discount_type: "percentage",
     discount_value: "",
@@ -231,46 +232,8 @@ const EditProductForm = () => {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  // ── Fetch gemstone list ──────────────────────────────────────────────────────
-  useEffect(() => {
-    const fetchGemstones = async () => {
-      try {
-        const res = await userRequest({ url: "/gemstones/get-all-gemblog", method: "GET" });
-        if (!res.data || !Array.isArray(res.data)) throw new Error();
-        const gems = res.data
-          .filter((g: GemstoneApiResponse) => g.name && !g.name.toLowerCase().includes("demo"))
-          .map((g: GemstoneApiResponse) => {
-            let alternateNames: string[] = [];
-            try {
-              if (g.alternateNames) {
-                alternateNames = Array.isArray(g.alternateNames)
-                  ? g.alternateNames
-                  : JSON.parse(g.alternateNames as string);
-              }
-            } catch { /* ignore */ }
-            return {
-              name: g.name,
-              alternateNames: alternateNames.filter(
-                (n: string) => n?.trim() && !n.toLowerCase().includes("demo")
-              ),
-            };
-          });
-        setGemstoneOptions(gems);
-      } catch {
-        toast.error("Failed to load gemstone data");
-      } finally {
-        setIsLoadingGemstones(false);
-      }
-    };
-    fetchGemstones();
-  }, []);
-
-  // All gem names: API first, then GEMSTONE_SKU_MAP fallbacks
-  const allGemstoneNames = React.useMemo(() => {
-    const fromApi = gemstoneOptions.map(g => g.name);
-    const fromMap = Object.keys(GEMSTONE_SKU_MAP).filter(k => !fromApi.includes(k));
-    return [...fromApi, ...fromMap];
-  }, [gemstoneOptions]);
+  // From GEMSTONE_SKU_MAP only, as in AddProductModal
+  const allGemstoneNames = Object.keys(GEMSTONE_SKU_MAP);
 
   // ── Fetch gemblogs for selector ─────────────────────────────────────────────
   useEffect(() => {
@@ -286,9 +249,11 @@ const EditProductForm = () => {
   }, []);
 
     // ── Fetch existing product ───────────────────────────────────────────────────
-  const { data: response, isLoading: loadingProduct } = useQuery(
-    ["get-product", id],
-    () => userRequest({ url: `/product/${id}`, method: "GET", headers: { Authorization: `Bearer ${token}` } })
+  // Loaded once: reloading by itself (e.g. on switching tabs) would undo unsaved typing
+  const { data: response, isLoading: loadingProduct, refetch } = useQuery(
+    ["edit-product", id],
+    () => userRequest({ url: `/product/${id}`, method: "GET", headers: { Authorization: `Bearer ${token}` } }),
+    { cacheTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false }
   );
 
   useEffect(() => {
@@ -311,6 +276,12 @@ const EditProductForm = () => {
     // Try to detect gemstone_name from existing sku prefix
     const skuPrefix = (product.sku || "").split("-")[0];
     const detectedGem = Object.entries(GEMSTONE_SKU_MAP).find(([, code]) => code === skuPrefix)?.[0] ?? "";
+
+    const hasLabCertificate = product.cert_kind === "lab";
+    setLabCertificate(hasLabCertificate ? product.cert_img_url : null);
+
+    // Without this, the discount effect below would reset the sale price to the full price
+    const discount = (product.actual_price ?? 0) - (product.sale_price ?? 0);
 
     setFormData(prev => ({
       ...prev,
@@ -345,9 +316,12 @@ const EditProductForm = () => {
       product_video2_url: product.product_video2_url       || null,
       product_gif_url:    product.product_gif_url          || null,
       gemblog_id:         product.gemblog_id ?? "",
-      // Preserve UI-only discount fields (don't overwrite from API)
-      discount_type:  prev.discount_type,
-      discount_value: prev.discount_value,
+      certificate_no:     hasLabCertificate ? attr.certificate_no ?? "" : "", // others were random
+      discount_type:      "amount",
+      discount_value:     discount > 0 ? String(discount) : "",
+      // Chosen files have been uploaded by now, or the page was just opened
+      base_img: null, sec_img1: null, sec_img2: null, sec_img3: null,
+      product_vid: null, product_vid2: null, product_gif: null,
     }));
   }, [response]);
 
@@ -461,11 +435,11 @@ const EditProductForm = () => {
     if (isGif && !file.type.includes("gif"))   { toast.error("Please select a GIF file");   return; }
     if (isVid && !file.type.includes("video")) { toast.error("Please select a video file"); return; }
     if (isImg && !file.type.includes("image")) { toast.error("Please select an image file"); return; }
-    setFormData(p => ({ ...p, [field]: file, [`${field}_url`]: null }));
+    setFormData(p => ({ ...p, [field]: file, [URL_KEYS[field]]: null }));
   };
 
   const handleFileRemove = (field: ImageFieldName) =>
-    setFormData(p => ({ ...p, [field]: null, [`${field}_url`]: null }));
+    setFormData(p => ({ ...p, [field]: null, [URL_KEYS[field]]: null }));
 
   // ── Discount display helpers ─────────────────────────────────────────────────
   const discountSummary = React.useMemo(() => {
@@ -480,136 +454,6 @@ const EditProductForm = () => {
     return { pct: `${pct}%`, amt: `₹${discount}` };
   }, [formData.actual_price, formData.discount_value, formData.discount_type]);
 
-  // ── Certificate generation ───────────────────────────────────────────────────
-  const toBase64 = (src: string | undefined | null): Promise<string | null> =>
-    new Promise(resolve => {
-      if (!src) { resolve(null); return; }
-      if (src.startsWith("data:")) { resolve(src); return; }
-      const img = new window.Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        try {
-          const c = document.createElement("canvas");
-          c.width = img.naturalWidth; c.height = img.naturalHeight;
-          c.getContext("2d")!.drawImage(img, 0, 0);
-          resolve(c.toDataURL("image/jpeg", 0.95));
-        } catch { resolve(src); }
-      };
-      img.onerror = () => resolve(null);
-      img.src = src;
-    });
-
-  const generateCertificate = async (): Promise<File | null> => {
-    setIsGeneratingCertificate(true);
-    try {
-      const rawSrc    = formData.base_img ? URL.createObjectURL(formData.base_img) : formData.base_img_url || null;
-      const gemImgSrc = rawSrc ? await toBase64(rawSrc) : null;
-      const logoUrl   = (await import("@/assets/logo.jpeg")).default;
-      const sigUrl    = (await import("@/assets/rizwan_signature.jpg")).default;
-      const logoB64   = await toBase64(logoUrl);
-      const sigB64    = await toBase64(sigUrl);
-
-      const fd = formData;
-
-      const row = (label: string, val: string | number | undefined | null) =>
-        val != null && val !== ""
-          ? `<div style="display:flex;border-bottom:1px solid #f0f0f0;padding:3px 0;font-size:11px;line-height:1.4">
-               <span style="min-width:140px;color:#333;font-weight:500">${label}</span>
-               <span style="margin-right:4px;color:#333">:</span>
-               <span style="color:#c00;font-weight:600;flex:1">${val}</span>
-             </div>`
-          : "";
-
-      const dimStr = fd.length && fd.width && fd.height ? `${fd.length}x${fd.width}x${fd.height}` : null;
-      const opStr  = [fd.op_char, fd.crystal_sys].filter(Boolean).join(", ") || null;
-
-      const gemImgHtml = gemImgSrc
-        ? `<img src="${gemImgSrc}" alt="Gemstone" style="max-width:100%;max-height:180px;object-fit:contain" />`
-        : `<div style="width:140px;height:140px;background:#f0f0f0;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:11px;border-radius:4px">No image</div>`;
-
-      const html = `
-        <div style="width:720px;font-family:Arial,Helvetica,sans-serif;background:#fff;border:2.5px solid #c00;box-sizing:border-box;overflow:hidden">
-
-          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #c00;padding:8px 12px;background:#fff">
-            <div style="display:flex;align-items:center;gap:10px">
-              ${logoB64 ? `<img src="${logoB64}" alt="Logo" style="height:48px;width:48px;object-fit:contain;border-radius:4px" />` : ""}
-              <div>
-                <div style="font-size:15px;font-weight:700;color:#c00;letter-spacing:0.5px;line-height:1.2">IGI-GEM TESTING LABORATORY</div>
-                <div style="font-size:10px;color:#555;margin-top:2px">A venture by alumni of IGI</div>
-              </div>
-            </div>
-            <div style="font-size:11px;font-weight:700;color:#333;text-align:right">${fd.name || "CUSTOMER NAME"}</div>
-          </div>
-
-          <div style="display:flex;min-height:280px">
-            <div style="flex:1 1 55%;padding:10px 12px;border-right:1.5px solid #e0e0e0">
-              ${row("Certificate No.", fd.certificate_no)}
-              ${fd.weight_ratti ? row("Weight", `${fd.weight_ratti} RATTI`) : ""}
-              ${row("Shape and Cut", fd.shape_cut)}
-              ${row("Colour", fd.color)}
-              ${row("Transparency", fd.transparency)}
-              ${dimStr ? row("Dimension (L.B.H in mm)", dimStr) : ""}
-              ${row("Ref. Index", fd.ref_index)}
-              ${row("Hardness", fd.hardness)}
-              ${row("SP. Gravity", fd.sp_gravity)}
-              ${row("Luminescence", fd.luminescence)}
-              ${opStr ? row("Op. Char, Crystal Sys", opStr) : ""}
-              ${row("Inclusion", fd.inclusion)}
-              ${row("Species", fd.species)}
-              ${row("Variety", fd.variety)}
-            </div>
-            <div style="flex:1 1 45%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:10px 12px;gap:8px">
-              <div style="align-self:flex-end">
-                ${logoB64 ? `<img src="${logoB64}" alt="Ratna Kuthi" style="height:36px;object-fit:contain" />` : ""}
-              </div>
-              <div style="flex:1;display:flex;align-items:center;justify-content:center;width:100%">
-                ${gemImgHtml}
-              </div>
-              <div style="align-self:flex-end;text-align:right">
-                ${sigB64 ? `<img src="${sigB64}" alt="Signature" style="height:52px;object-fit:contain" />` : ""}
-                <div style="font-size:9px;color:#c00;margin-top:2px;font-weight:600">GEMOLOGIST (IGI)</div>
-              </div>
-            </div>
-          </div>
-
-          <div style="background:#c00;padding:5px 12px;text-align:center">
-            <span style="color:#fff;font-size:10px;font-weight:600;letter-spacing:0.5px">
-              VERIFY YOUR REPORT ONLINE — www.igigemlab.in
-            </span>
-          </div>
-
-        </div>`;
-
-      const container = document.createElement("div");
-      Object.assign(container.style, {
-        position: "fixed", top: "0", left: "0",
-        width: "720px", zIndex: "-9999", opacity: "0", pointerEvents: "none",
-      });
-      container.innerHTML = html;
-      document.body.appendChild(container);
-
-      await new Promise(r => requestAnimationFrame(r));
-      await new Promise(r => requestAnimationFrame(r));
-
-      const canvas = await html2canvas(container.firstElementChild as HTMLElement, {
-        scale: 2, useCORS: true, allowTaint: true, backgroundColor: "#ffffff",
-        width: 720, windowWidth: 720,
-      });
-
-      return await new Promise(resolve => {
-        canvas.toBlob(blob => {
-          document.body.removeChild(container);
-          if (!blob) { resolve(null); return; }
-          resolve(new File([blob], "certificate.jpg", { type: "image/jpeg", lastModified: Date.now() }));
-        }, "image/jpeg", 0.95);
-      });
-    } catch {
-      return null;
-    } finally {
-      setIsGeneratingCertificate(false);
-    }
-  };
-
   // ── prepareData — strips UI-only fields ─────────────────────────────────────
   const prepareData = () => {
     const d: any = { ...formData };
@@ -623,24 +467,6 @@ const EditProductForm = () => {
     return d;
   };
 
-  // ── Update mutation ──────────────────────────────────────────────────────────
-  const updateMutation = useMutation(
-    async (fd: FormData) =>
-      userRequest({
-        url:     `/product/${id}`,
-        method:  "PUT",
-        data:    fd,
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "multipart/form-data" },
-      }),
-    {
-      onSuccess: () => {
-        queryClient.invalidateQueries(["get-product", id]);
-        queryClient.invalidateQueries("get-all-products");
-      },
-      onError: (err: any) => { toast.error(err.message || "Failed to update product"); },
-    }
-  );
-
   // ── Submit ───────────────────────────────────────────────────────────────────
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -648,25 +474,16 @@ const EditProductForm = () => {
     if (!isGemstone) required.push("subcategory");
     const missing = required.filter(f => !formData[f]);
     if (missing.length) { toast.error(`Missing required: ${missing.join(", ")}`); return; }
+    if (!formData.base_img && !formData.base_img_url) { toast.error("Please add a base image"); return; }
+    if (labCertificate && !formData.certificate_no.trim()) { toast.error("Enter the number printed on the lab certificate"); return; }
     if (dimensionString && !formData.length) { toast.error("Invalid dimensions — use L x W x H"); return; }
 
+    setIsSaving(true);
     const toastId = toast.loading("Updating product...", { position: "bottom-right" });
     try {
-      const processed = prepareData();
-      const fd = new FormData();
+      const { product, attributes, ...data } = prepareData();
 
-      const FILE_KEYS = new Set([
-        "base_img","sec_img1","sec_img2","sec_img3",
-        "product_vid","product_vid2","product_gif",
-        "base_img_url","sec_img1_url","sec_img2_url","sec_img3_url",
-        "product_vid_url","product_video2_url","product_gif_url",
-      ]);
-
-      Object.entries(processed).forEach(([k, v]) => {
-        if (!FILE_KEYS.has(k)) fd.append(k, String(v ?? ""));
-      });
-
-      const fileFields: { field: ImageFieldName; backend: string }[] = [
+      const files: { field: ImageFieldName; backend: string }[] = [
         { field: "base_img",     backend: "base_img"       },
         { field: "sec_img1",     backend: "sec_img1"       },
         { field: "sec_img2",     backend: "sec_img2"       },
@@ -674,27 +491,35 @@ const EditProductForm = () => {
         { field: "product_vid2", backend: "product_video2" },
         { field: "product_gif",  backend: "product_gif"    },
       ];
+      for (const { field } of files) delete data[field];
+      delete data.sec_img3;
 
-      for (const { field, backend } of fileFields) {
-        const newFile     = formData[field as ImageFieldName];
-        const existingUrl = formData[`${field}_url` as keyof ProductFormData];
-        if (newFile) {
-          fd.append(backend, newFile);
-        } else if (!existingUrl) {
-          fd.append(`${backend}_remove`, "true");
-        }
+      // Files go straight to S3, because Vercel refuses requests over 4.5 MB
+      await Promise.all(files.map(async ({ field, backend }) => {
+        const file = formData[field] as File | null;
+        if (file) data[`${backend}_key`] = await uploadToS3(file, field);
+        else if (!formData[URL_KEYS[field]]) data[`${backend}_remove`] = true;
+      }));
+
+      if (labCertificate instanceof File) {
+        data.cert_img_key = await uploadToS3(labCertificate, "lab_cert");
+      } else if (!labCertificate) {
+        const card = await createDetailsCard(formData, formData.base_img ?? formData.base_img_url);
+        data.cert_img_key = await uploadToS3(card, "details_card");
+        data.certificate_no = "";
       }
 
-      const certFile = await generateCertificate();
-      if (certFile) {
-        fd.append("sec_img3", certFile); // certificate as gallery image
-        fd.append("cert_img", certFile); // certificate saved to cert_img_url field
-      }
+      const res = await userRequest({ url: `/product/${id}`, method: "PUT", data });
+      assertSaved(res, "Failed to update product");
 
-      await updateMutation.mutateAsync(fd);
+      queryClient.invalidateQueries(["get-product", id]);
+      queryClient.invalidateQueries("get-all-products");
+      await refetch(); // the form now shows what was saved
       toast.success("Product updated!", { id: toastId, position: "bottom-right" });
     } catch (err: any) {
       toast.error(err.message || "Update failed", { id: toastId, position: "bottom-right" });
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -706,10 +531,10 @@ const EditProductForm = () => {
     pricing:     !!(formData.sale_price),
   };
 
-  const isBusy = updateMutation.isLoading || isGeneratingCertificate;
+  const isBusy = isSaving;
 
   // ── Loading state ────────────────────────────────────────────────────────────
-  if (loadingProduct || isLoadingGemstones) {
+  if (loadingProduct) {
     return (
       <div className="flex justify-center items-center h-screen px-4" style={{ background: "#020617" }}>
         <div className="flex flex-col items-center gap-3">
@@ -898,7 +723,7 @@ const EditProductForm = () => {
                             ) : (
                               <span className="text-slate-600 flex items-center gap-2">
                                 <Gem className="h-3.5 w-3.5" />
-                                {isLoadingGemstones ? "Loading..." : "Choose a gemstone"}
+                                Choose a gemstone
                               </span>
                             )}
                             <ChevronDown className={`h-3.5 w-3.5 text-slate-500 transition-transform duration-200 flex-shrink-0 ${gemDropdownOpen ? "rotate-180" : ""}`} />
@@ -907,11 +732,7 @@ const EditProductForm = () => {
                           {gemDropdownOpen && (
                             <div className="absolute z-20 mt-1.5 w-full bg-slate-900 border border-white/10 rounded-xl shadow-2xl shadow-black/60 overflow-hidden">
                               <div className="max-h-56 overflow-y-auto">
-                                {isLoadingGemstones ? (
-                                  <div className="flex items-center gap-2 px-4 py-3 text-slate-600 text-sm">
-                                    <ClipLoader size={12} color="#6366f1" /><span>Loading...</span>
-                                  </div>
-                                ) : allGemstoneNames.length === 0 ? (
+                                {allGemstoneNames.length === 0 ? (
                                   <p className="px-4 py-3 text-slate-600 text-sm">No gemstones found</p>
                                 ) : (
                                   allGemstoneNames.map(gemName => {
@@ -1065,38 +886,22 @@ const EditProductForm = () => {
                       />
                     ))}
                   </div>
-                  <p className="text-xs text-slate-600">
-                    Certificate image (sec_img3) is auto-generated on save — no upload needed.
-                  </p>
                 </div>
               )}
 
               {/* ══════════════════════ CERTIFICATE ════════════════════════ */}
               {activeTab === "certificate" && (
                 <div className="space-y-5">
-                  <div>
-                    <p className={sectionTitle}>Certificate Preview</p>
-                    <div className="border border-white/5 rounded-xl p-3 bg-white/[0.02] overflow-auto">
-                      <div className="mx-auto max-w-2xl bg-white rounded-lg">
-                        {/* Display-only preview — ref lives in the hidden instance above */}
-                        <CertificateGenerator
-                          formData={formData}
-                          baseImageUrl={
-                            formData.base_img
-                              ? URL.createObjectURL(formData.base_img)
-                              : formData.base_img_url || ""
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
+                  <CertificateSection
+                    formData={formData}
+                    photo={formData.base_img ?? formData.base_img_url}
+                    certificate={labCertificate}
+                    onCertificate={setLabCertificate}
+                    onNumber={(value) => set("certificate_no", value)}
+                  />
 
-                  <p className={sectionTitle}>Certificate Fields</p>
+                  <p className={sectionTitle}>Stone details</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <div>
-                      <label className={labelCls}>Certificate No</label>
-                      <input name="certificate_no" value={formData.certificate_no} readOnly className={inputCls} />
-                    </div>
                     <div>
                       <label className={labelCls}>Color</label>
                       <input name="color" value={formData.color} onChange={handleChange} className={inputCls} />
