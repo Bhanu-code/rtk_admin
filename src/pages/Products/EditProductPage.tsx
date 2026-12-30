@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import CertificateSection from "@/components/CertificateSection";
 import { createDetailsCard, uploadToS3 } from "@/utils/productMedia";
+import { smallPhoto } from "@/utils/photos";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -134,7 +135,7 @@ const FilePreview = ({
     <div className="relative mt-2 rounded-xl overflow-hidden border border-white/10 group">
       {isVideo
         ? <video src={src} controls className="w-full h-32 object-contain bg-slate-950" />
-        : <img src={src} alt="Preview" className="w-full h-32 object-cover bg-slate-950" />
+        : <img src={smallPhoto(src, 640)} alt="Preview" className="w-full h-32 object-cover bg-slate-950" />
       }
       <button type="button" onClick={onRemove}
         className="absolute top-1.5 right-1.5 h-6 w-6 bg-red-500/80 hover:bg-red-500 backdrop-blur-sm rounded-full flex items-center justify-center transition-colors opacity-100 sm:opacity-0 sm:group-hover:opacity-100"

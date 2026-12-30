@@ -12,6 +12,7 @@ import {
   SortValue, filterProducts, formatSize, getFacetOptions, getGem, getPrice, getStockKey,
   groupByGem, parseSize, readFilters, sortProducts,
 } from '@/utils/productFilters';
+import { smallPhoto } from "@/utils/photos";
 
 type View = 'gemstone' | 'table' | 'grid';
 
@@ -127,7 +128,7 @@ const ProductTable = ({
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 flex-shrink-0 rounded-lg bg-slate-950 overflow-hidden">
                     {p.base_img_url && (
-                      <img src={p.base_img_url} alt="" loading="lazy" onError={onImageError} className="h-full w-full object-cover" />
+                      <img src={smallPhoto(p.base_img_url, 160)} alt="" loading="lazy" onError={onImageError} className="h-full w-full object-cover" />
                     )}
                   </div>
                   <div className="min-w-0">
@@ -180,7 +181,7 @@ const ProductGrid = ({ products }: { products: AdminProduct[] }) => (
       <div key={p.id} className="bg-slate-900 border border-white/5 rounded-2xl overflow-hidden hover:border-white/20 transition-colors">
         <div className="relative aspect-[16/13] bg-slate-950">
           {p.base_img_url && (
-            <img src={p.base_img_url} alt={p.name ?? ''} loading="lazy" onError={onImageError} className="h-full w-full object-cover" />
+            <img src={smallPhoto(p.base_img_url, 640)} alt={p.name ?? ''} loading="lazy" onError={onImageError} className="h-full w-full object-cover" />
           )}
           <div className="absolute top-3 left-3 rounded-full bg-slate-950/80"><StatusBadge status={p.status} /></div>
         </div>

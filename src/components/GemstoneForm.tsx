@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import FormattedPasteArea from "@/components/blog/FormattedPasteArea";
 import { Field, Loaded, Page, Panel, iconBtn, inputCls, plainBtn, primaryBtn } from "@/components/admin/ui";
 import { userRequest } from "@/utils/requestMethods";
+import { smallPhoto } from "@/utils/photos";
 
 const ARTICLES = [
   { key: "whoShouldWear", label: "Who should wear" },
@@ -91,7 +92,7 @@ const GemstoneForm = () => {
           <Panel>
             <div className="grid gap-6 md:grid-cols-[200px_1fr]">
               <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-dashed border-white/20 text-sm text-slate-400 focus-within:border-indigo-500 hover:border-indigo-500">
-                {preview ? <img src={preview} alt="" className="min-h-0 flex-1 object-contain p-2" /> : <Upload className="h-6 w-6" />}
+                {preview ? <img src={smallPhoto(preview, 320)} alt="" className="min-h-0 flex-1 object-contain p-2" /> : <Upload className="h-6 w-6" />}
                 <span className="pb-2">{preview ? "Change photo" : "Choose a photo"}</span>
                 <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => chooseImage(e.target.files?.[0])} className="sr-only" />
               </label>

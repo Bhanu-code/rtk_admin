@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import ConfirmDelete from "./ConfirmDelete";
 import { toast } from "sonner";
+import { smallPhoto } from "@/utils/photos";
 
 interface ImageModalProps {
   imageUrl: string;
@@ -95,7 +96,7 @@ const ViewProduct = () => {
           <X size={20} />
         </button>
         <img
-          src={imageUrl}
+          src={smallPhoto(imageUrl, 1600)}
           alt="Full size"
           className="w-full rounded-2xl shadow-2xl max-h-[85vh] object-contain"
         />
@@ -148,7 +149,7 @@ const ViewProduct = () => {
       {src ? (
         <>
           <img
-            src={src}
+            src={smallPhoto(src, 640)}
             alt={alt}
             className="w-full h-40 sm:h-56 md:h-64 object-contain bg-slate-950 transition-transform duration-300 group-hover:scale-105"
           />

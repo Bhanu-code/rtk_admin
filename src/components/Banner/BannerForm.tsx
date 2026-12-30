@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Upload, Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { userRequest } from '@/utils/requestMethods';
+import { smallPhoto } from "@/utils/photos";
 
 interface Banner {
   id: number;
@@ -193,7 +194,7 @@ const BannerForm: React.FC<BannerFormProps> = ({ banner, onSuccess }) => {
               {imagePreview && (
                 <div className="w-28 h-28 shrink-0 rounded-xl overflow-hidden border border-white/10">
                   <img
-                    src={imagePreview}
+                    src={smallPhoto(imagePreview, 320)}
                     alt="Preview"
                     className="w-full h-full object-cover"
                   />
