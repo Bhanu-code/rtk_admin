@@ -27,7 +27,7 @@ const userSlice = createSlice({
             state.userType = userData.usertype ?? userData.user?.usertype ?? null;
             state.userId = userData.id ?? userData.user?.id ?? null;
             state.isFetching = false;
-            state.accessToken = userData.token?.accessToken ?? userData.accessToken ?? null;
+            state.accessToken = userData.token ?? null;
             state.error = false;
             toast.success('Successfully logged in', { position:'bottom-right', duration: 2000 });
         },
@@ -44,6 +44,10 @@ const userSlice = createSlice({
             Object.assign(state, initialState);
             toast.info('Logged out successfully', { position: "bottom-right", duration: 2000 });
         },
+        sessionExpired: (state) => {
+            Object.assign(state, initialState);
+            toast.error('Your session has expired. Please log in again.', { id: 'session-expired', position: "bottom-right" });
+        },
         resetLoginState: (state) => {
             state.isFetching = false;
             state.error = false;
@@ -51,5 +55,5 @@ const userSlice = createSlice({
     },
 });
 
-export const { loginStart, loginSuccess, loginFail, logOut, resetLoginState } = userSlice.actions;
+export const { loginStart, loginSuccess, loginFail, logOut, sessionExpired, resetLoginState } = userSlice.actions;
 export default userSlice.reducer;
